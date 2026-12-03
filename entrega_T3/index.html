@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T3: Versión de concierto · Alvaro Bustos · Orquesta de Laptops UC</title>
+<style>
+  :root{ --bg:#0b0d10; --panel:#14181d; --line:#232a32; --tx:#dfe5ec; --dim:#8b97a6; --acc:#e04a3f; --warn:#e0b23f; --wht:#cfd8e3;
+    --mono: ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:15.5px/1.65 Georgia,serif}
+  main{max-width:900px;margin:0 auto;padding:36px 20px 80px}
+  h1{font-family:var(--mono);letter-spacing:.06em;font-size:22px;margin-bottom:2px}
+  h2{font-family:var(--mono);font-size:17px;margin:46px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
+  h3{font-size:16px;margin:26px 0 6px}
+  p.dim,.dim{color:var(--dim);font-size:14px}
+  a{color:var(--acc)}
+  nav{font:13px var(--mono);margin:18px 0}
+  nav a{margin-right:14px;white-space:nowrap}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+  th{background:var(--panel);font-family:var(--mono);font-size:12.5px}
+  td.n{text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap}
+  code,kbd{font-family:var(--mono);font-size:13px;background:var(--panel);padding:1px 4px;border-radius:3px;border:1px solid var(--line)}
+  .card{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:14px 18px;margin:14px 0}
+  .pendiente{border:1px dashed var(--warn);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:14px}
+  .btn{display:inline-block;font:12.5px var(--mono);color:var(--bg);background:var(--acc);padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:700;margin:4px 6px 4px 0}
+  .forma{display:flex;height:46px;border-radius:6px;overflow:hidden;font:12px var(--mono);margin:12px 0 4px}
+  .forma div{display:flex;align-items:center;justify-content:center;text-align:center;padding:0 4px;line-height:1.2}
+  .w{background:var(--wht);color:#111}.r{background:var(--acc);color:#fff}.t{background:#555;color:#fff}.c{background:#7a2a24;color:#fff}
+  .parte{border:2px solid var(--line);border-radius:10px;padding:14px 18px;margin:18px 0;background:var(--panel)}
+  .parte h3{margin-top:0;font-family:var(--mono)}
+  .parte table{font-size:13.5px}
+  @media print{
+    :root{ --bg:#fff; --panel:#f3f4f6; --line:#bbb; --tx:#111; --dim:#555; }
+    body{font-size:11.5pt}
+    main{max-width:none;padding:0}
+    nav,.noprint{display:none}
+    h2{break-after:avoid}
+    .parte{break-before:page;border-color:#444}
+    .salto{break-before:page}
+    table,.card{break-inside:avoid}
+    a{color:#111}
+    .forma,.forma div{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<main>
+<p class="dim noprint"><a href="../index.html">← Portafolio de Alvaro Bustos</a></p>
+<h1>T3 — VERSIÓN DE CONCIERTO</h1>
+<p><b>The World Looks White / The World Looks Red</b> — versión para orquesta de laptops<br>
+<span class="dim">IEE2003 Orquesta de Laptops UC · Segundo semestre 2026 · Alvaro Bustos · Obra original: Heaven Pierce Her (soundtrack de <i>ULTRAKILL</i>) · Software: app propia en ChucK + ChuGL</span></p>
+
+<nav>
+  <a href="#p1">1 · Partitura</a><a href="#partes">1 · Partes</a><a href="#p2">2 · Sistema técnico</a>
+  <a href="#p3">3 · Registro de decisiones</a><a href="#p4">4 · Nota y ficha</a><a href="#ia">Uso de IA</a>
+</nav>
+
+<div class="card noprint">
+  <a class="btn" href="T3-Version-de-concierto.pdf">⬇ PDF (partitura + partes + ficha)</a>
+  <a class="btn" href="OrquestaChucK-T3.zip" download>⬇ Carpeta de la obra (ZIP)</a>
+  <span class="dim">El ZIP trae la app completa (<code>app.ck</code>, <code>lib/</code>, partituras, muestras CC0) y <code>tocar.bat</code>.</span>
+</div>
+
+<!-- ======================= PARTE 1 ======================= -->
+<h2 id="p1">Parte 1 · Partitura y partes</h2>
+
+<h3>1.1 Qué es la obra en esta versión</h3>
+<p>La obra son dos temas que en el original van seguidos: <b>The World Looks White</b> (tranquilo, un zumbido que crece) y
+<b>The World Looks Red</b> (órgano, piano, cuerdas, guitarra distorsionada y batería). Cada integrante toca desde su laptop
+con una app propia hecha en ChucK. En la Sección 2 las notas caen por la pantalla (como en un juego de ritmo) y cada tecla
+dispara un acorde o una frase completa de su instrumento; así la parte se puede tocar en vivo con el teclado del computador,
+sin teclado MIDI. Todas las laptops parten al mismo tiempo por red (OSC).</p>
+
+<h3>1.2 Forma (cerrada)</h3>
+<div class="forma">
+  <div class="w" style="flex:90">S1 · White<br>zumbido · 1:30</div>
+  <div class="t" style="flex:6">T</div>
+  <div class="r" style="flex:400">S2 · Red · 6:40 (fija, la da la partitura)</div>
+  <div class="c" style="flex:20">Coda</div>
+</div>
+<p class="dim">Proporciones a escala. T = transición (señal + 1 s de retardo de red).</p>
+
+<table>
+<tr><th>Sección</th><th>Desde</th><th>Duración</th><th>Qué pasa</th><th>Señal / quién</th></tr>
+<tr><td><b>Inicio</b></td><td class="n">0:00</td><td class="n">—</td><td>Silencio. Todas las pantallas en "Sección 1".</td><td>Director levanta la mano; la baja = empieza.</td></tr>
+<tr><td><b>S1 · White</b></td><td class="n">0:00</td><td class="n">1:30</td><td>Las 7 laptops tocan el <b>zumbido</b>: nace del silencio, crece (máximo hacia 1:00) y baja a un nivel medio. Cada estación es una fuente distinta en la sala.</td><td>Director marca el máximo (mano arriba) y el descenso (mano baja lenta).</td></tr>
+<tr><td><b>Transición</b></td><td class="n">1:30</td><td class="n">≈ 0:06</td><td>Estaciones 1–6 apretan "Pasar a la sección 2" (el zumbido se apaga) y esperan. La estación 7 sigue con el zumbido.</td><td>Director: puño cerrado = pasar. Luego aprieta <b>Empezar</b> (OSC <code>/sala/empezar</code>, parte 1 s después en todas).</td></tr>
+<tr><td><b>S2 · Red</b></td><td class="n">≈ 1:36</td><td class="n">6:40</td><td>La canción completa. Las entradas y salidas de cada parte están fijas en la partitura (ver tabla 1.3).</td><td>La pantalla de cada uno (notas que caen y reloj). No hay señales extra.</td></tr>
+<tr><td><b>Coda</b></td><td class="n">≈ 8:16</td><td class="n">0:20</td><td>Termina la batería; queda solo el zumbido de la estación 7, que se apaga a cero.</td><td>Estación 7 baja sola; director cierra la mano = fin.</td></tr>
+<tr><td><b>Total</b></td><td></td><td class="n"><b>≈ 8:36</b></td><td colspan="2">1:30 + 0:06 + 6:40 + 0:20 = 8:36 (la S2 mide 399,5 s desde la primera hasta la última nota de batería).</td></tr>
+</table>
+
+<h3>1.3 Mapa de la Sección 2 (Red)</h3>
+<p class="dim">Tiempos medidos en las partituras de la app (<code>partituras/red_*.txt</code>), desde el "Empezar".</p>
+<table>
+<tr><th>Tiempo</th><th>Momento</th><th>Quién toca / calla</th></tr>
+<tr><td class="n">0:00</td><td>Entrada</td><td>Piano (campana del arpa), cello, guitarra, batería.</td></tr>
+<tr><td class="n">0:21</td><td></td><td>Entra el violín.</td></tr>
+<tr><td class="n">0:42–1:25</td><td>Órgano agudo ("jueguito" en octavas)</td><td>Entra el órgano. Cello calla de 0:42 a 1:25.</td></tr>
+<tr><td class="n">1:25–1:46</td><td>Respiro</td><td>Callan órgano y piano.</td></tr>
+<tr><td class="n">1:46–3:12</td><td>Desarrollo</td><td>Violín calla de 1:46 a 3:12. Guitarra calla 2:50–3:12. Órgano calla 2:08–2:29 y 2:50–3:33.</td></tr>
+<tr><td class="n">3:33–4:15</td><td>Vuelve el órgano agudo</td><td>Cello calla 3:33–4:16.</td></tr>
+<tr><td class="n">4:15–4:37</td><td>Respiro</td><td>Callan órgano y piano.</td></tr>
+<tr><td class="n">4:58–5:41</td><td>Bajada</td><td>Callan cello y guitarra.</td></tr>
+<tr><td class="n">5:41</td><td>Clímax (compás 128)</td><td>Todos fuerte. El violín termina aquí.</td></tr>
+<tr><td class="n">6:24</td><td>Final</td><td>Terminan órgano, piano, cello y guitarra.</td></tr>
+<tr><td class="n">6:40</td><td>Último golpe</td><td>Termina la batería → coda.</td></tr>
+</table>
+
+<h3>1.4 Estaciones: 7, y cómo crece a 12</h3>
+<table>
+<tr><th>Estación</th><th>S1 · White</th><th>S2 · Red</th><th>Con 12</th></tr>
+<tr><td class="n">1 (director, sala)</td><td>Zumbido</td><td>Órgano</td><td>+ 2.º órgano</td></tr>
+<tr><td class="n">2</td><td>Zumbido</td><td>Violín</td><td>+ 2.º violín</td></tr>
+<tr><td class="n">3</td><td>Zumbido</td><td>Piano</td><td>+ 2.º piano</td></tr>
+<tr><td class="n">4</td><td>Zumbido</td><td>Cello</td><td>+ 2.º cello</td></tr>
+<tr><td class="n">5</td><td>Zumbido</td><td>Guitarra</td><td>—</td></tr>
+<tr><td class="n">6</td><td>Zumbido</td><td>Batería</td><td>—</td></tr>
+<tr><td class="n">7</td><td>Zumbido (guía)</td><td>Zumbido (pedal + coda)</td><td>+ 2.º zumbido, al otro lado del escenario</td></tr>
+</table>
+<p><b>Cómo escalar a 12:</b> se duplican órgano, violín, piano, cello y zumbido (7 + 5 = 12). Las estaciones dobladas
+cargan la misma partitura, así que no hay que escribir nada nuevo. Cada estación doblada baja su volumen a la mitad
+(−6 dB) para que el balance no cambie, y se ubica en el lado opuesto del escenario para abrir el sonido. Guitarra
+y batería no se doblan: con dos, los golpes rápidos se ensucian.</p>
+
+<h3>1.5 Decisiones del intérprete (con criterio)</h3>
+<table>
+<tr><th>Rol</th><th>Qué decide</th><th>Criterio</th></tr>
+<tr><td>Zumbido (S1, todos)</td><td>La curva de intensidad: cuándo crecer y cuánto, arrastrando el mouse.</td><td>Escuchar al de al lado: nadie tapa a los demás; el máximo llega con la mano del director, no antes.</td></tr>
+<tr><td>Zumbido (S2, est. 7)</td><td>Nivel del pedal bajo la canción; cuándo crecer.</td><td>Casi inaudible en las partes llenas; puede subir en los respiros (1:25, 4:15) y en la bajada (4:58–5:41).</td></tr>
+<tr><td>Órgano, piano, cello, violín</td><td>1 o 2 filas de teclas (dificultad); timbre en el panel (sala, chorus, brillo, eco).</td><td>Usar 2 filas solo si se tocan sin errores en el ensayo. El timbre se fija en ensayo y no se cambia en el concierto.</td></tr>
+<tr><td>Guitarra</td><td>Cantidad de distorsión.</td><td>Que el órgano se escuche siempre por encima.</td></tr>
+<tr><td>Todos</td><td>Volumen del panel.</td><td>Partir en el nivel de referencia (2.3); subir solo en el clímax (5:41).</td></tr>
+</table>
+
+<h3 id="partes">1.6 Partes por rol (una hoja por rol, para el atril)</h3>
+<p class="dim">En el PDF cada parte va en su propia página.</p>
+
+<div class="parte">
+<h3>PARTE · ESTACIÓN 1 · ÓRGANO (director)</h3>
+<p><b>Antes:</b> <kbd>tocar.bat</kbd> → nombre → <b>Crear sala</b>. Dicta tu IP a los demás. Elegir: Sección 2 = Órgano. Revisa que la lista muestre 7.</p>
+<table>
+<tr><th>Tiempo</th><th>Qué hacer</th></tr>
+<tr><td class="n">S1 0:00</td><td>Mano arriba, bajarla = empieza. Tocar zumbido (arrastrar el mouse hacia arriba = más intensidad).</td></tr>
+<tr><td class="n">S1 ≈1:00</td><td>Mano arriba = máximo. Luego mano baja lenta.</td></tr>
+<tr><td class="n">S1 1:30</td><td>Puño = "pasar". Apretar <b>Pasar a la sección 2</b>. Ver que todos estén en la pantalla del instrumento → <b>Empezar</b>.</td></tr>
+<tr><td class="n">S2 0:42</td><td>Entras. Teclas <kbd>`</kbd> <kbd>1</kbd> … <kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd> cuando la nota llega a la línea. Nota larga con 2 teclas vecinas = mantener ambas.</td></tr>
+<tr><td class="n">1:25 · 2:08 · 2:50 · 4:15</td><td>Callas (la pantalla queda vacía).</td></tr>
+<tr><td class="n">5:41</td><td>Clímax: fuerte.</td></tr>
+<tr><td class="n">6:24</td><td>Terminas. A los ~6:40 + 20 s, cuando el zumbido llega a cero: puño = fin.</td></tr>
+</table>
+<p class="dim">175 presiones. Nivel: panel en 1,0 (referencia).</p>
+</div>
+
+<div class="parte">
+<h3>PARTE · ESTACIÓN 2 · VIOLÍN</h3>
+<p><b>Antes:</b> <kbd>tocar.bat</kbd> → nombre → <b>Unirse a la sala</b> (IP del director). Sección 2 = Violín.</p>
+<table>
+<tr><th>Tiempo</th><th>Qué hacer</th></tr>
+<tr><td class="n">S1</td><td>Zumbido. Seguir la mano del director.</td></tr>
+<tr><td class="n">Puño</td><td>Apretar <b>Pasar a la sección 2</b> y esperar (parte solo).</td></tr>
+<tr><td class="n">S2 0:21</td><td>Entras. Teclas <kbd>`</kbd> … <kbd>=</kbd> (o 2 filas).</td></tr>
+<tr><td class="n">1:46–3:12</td><td>Callas.</td></tr>
+<tr><td class="n">4:37–4:59</td><td>Callas.</td></tr>
+<tr><td class="n">5:41</td><td>Última nota (clímax). Después, quieto.</td></tr>
+</table>
+<p class="dim">255 presiones (la parte más rápida). Nivel: panel en 1,0.</p>
+</div>
+
+<div class="parte">
+<h3>PARTE · ESTACIÓN 3 · PIANO</h3>
+<p><b>Antes:</b> <kbd>tocar.bat</kbd> → <b>Unirse a la sala</b>. Sección 2 = Piano.</p>
+<table>
+<tr><th>Tiempo</th><th>Qué hacer</th></tr>
+<tr><td class="n">S1</td><td>Zumbido. Puño → <b>Pasar a la sección 2</b>.</td></tr>
+<tr><td class="n">S2 0:00</td><td>Entras de inmediato: la "campana" del comienzo es tuya.</td></tr>
+<tr><td class="n">1:25–1:47 · 3:12–3:33 · 4:15–4:38</td><td>Callas.</td></tr>
+<tr><td class="n">6:24</td><td>Terminas.</td></tr>
+</table>
+<p class="dim">221 presiones. Panel: volumen 1,0 · graves 0,5 · sala 0,12 (fijar en ensayo).</p>
+</div>
+
+<div class="parte">
+<h3>PARTE · ESTACIÓN 4 · CELLO</h3>
+<p><b>Antes:</b> <kbd>tocar.bat</kbd> → <b>Unirse a la sala</b>. Sección 2 = Cello.</p>
+<table>
+<tr><th>Tiempo</th><th>Qué hacer</th></tr>
+<tr><td class="n">S1</td><td>Zumbido. Puño → <b>Pasar a la sección 2</b>.</td></tr>
+<tr><td class="n">S2 0:00</td><td>Entras de inmediato.</td></tr>
+<tr><td class="n">0:42–1:25 · 3:33–4:16 · 4:58–5:41</td><td>Callas.</td></tr>
+<tr><td class="n">6:24</td><td>Terminas.</td></tr>
+</table>
+<p class="dim">126 presiones (notas largas: mantener la tecla). Panel: volumen, eco, sala.</p>
+</div>
+
+<div class="parte">
+<h3>PARTE · ESTACIÓN 5 · GUITARRA</h3>
+<p><b>Antes:</b> <kbd>tocar.bat</kbd> → <b>Unirse a la sala</b>. Sección 2 = Guitarra.</p>
+<table>
+<tr><th>Tiempo</th><th>Qué hacer</th></tr>
+<tr><td class="n">S1</td><td>Zumbido. Puño → <b>Pasar a la sección 2</b>.</td></tr>
+<tr><td class="n">S2 0:00</td><td>Entras de inmediato.</td></tr>
+<tr><td class="n">2:50–3:12 · 4:58–5:41</td><td>Callas.</td></tr>
+<tr><td class="n">6:24</td><td>Terminas.</td></tr>
+</table>
+<p class="dim">201 presiones. Distorsión: fijar en ensayo; el órgano debe oírse por encima.</p>
+</div>
+
+<div class="parte">
+<h3>PARTE · ESTACIÓN 6 · BATERÍA</h3>
+<p><b>Antes:</b> <kbd>tocar.bat</kbd> → <b>Unirse a la sala</b>. Sección 2 = Batería.</p>
+<table>
+<tr><th>Tiempo</th><th>Qué hacer</th></tr>
+<tr><td class="n">S1</td><td>Zumbido. Puño → <b>Pasar a la sección 2</b>.</td></tr>
+<tr><td class="n">S2 0:00</td><td>Entras de inmediato y no paras.</td></tr>
+<tr><td class="n">6:40</td><td>Último golpe de la obra. Después: quieto (empieza la coda).</td></tr>
+</table>
+<p class="dim">158 presiones. Nivel: panel en 1,0; bajar si tapa al piano.</p>
+</div>
+
+<div class="parte">
+<h3>PARTE · ESTACIÓN 7 · ZUMBIDO (guía de White y coda)</h3>
+<p><b>Antes:</b> <kbd>tocar.bat</kbd> → <b>Unirse a la sala</b> → <b>Tocar sección 1: White (zumbido)</b>. No pasas a la sección 2.</p>
+<table>
+<tr><th>Tiempo</th><th>Qué hacer</th></tr>
+<tr><td class="n">S1 0:00</td><td>Eres el primero en sonar: subir desde cero muy lento (mouse/trackpad arrastrado, o flechas).</td></tr>
+<tr><td class="n">S1 ≈1:00</td><td>Máximo con la mano del director; después bajar a nivel medio.</td></tr>
+<tr><td class="n">S2 (toda)</td><td>Pedal bajo, casi inaudible. Puedes crecer en 1:25, 4:15 y en 4:58–5:41.</td></tr>
+<tr><td class="n">6:40</td><td>Al terminar la batería quedas solo: bajar a cero en ~20 s. Cuando llegas a cero, el director cierra.</td></tr>
+</table>
+<p class="dim">Sin teclas de notas: solo intensidad. El reloj es el de la estación 1 (mirar al director).</p>
+</div>
+
+<!-- ======================= PARTE 2 ======================= -->
+<h2 id="p2" class="salto">Parte 2 · Sistema técnico</h2>
+
+<h3>2.1 Qué corre en cada laptop</h3>
+<ul>
+  <li><b>ChucK 1.5.5.9 + ChuGL</b> (motor de audio y ventana). La app es <code>app.ck</code> + <code>lib/</code>; las partes son archivos de texto en <code>partituras/</code>; las muestras del piano y el cello son CC0 (VCSL Steinway B, VSCO cello) y van dentro de la carpeta.</li>
+  <li>Todo funciona <b>sin internet</b>: no se descarga nada en el concierto. Solo se necesita una red local (Wi-Fi del laboratorio o router propio) para la sala OSC.</li>
+  <li>En las laptops OLUC01–16 hay que pedir con anticipación la instalación de ChucK 1.5.5.9 con ChuGL, y copiar la carpeta por pendrive.</li>
+  <li>Cada instrumento tiene un limitador (<code>Dyno</code>, umbral 0,9) a la salida: la app no puede saturar aunque se suba todo.</li>
+</ul>
+
+<h3>2.2 Montaje paso a paso (menos de 5 minutos)</h3>
+<table>
+<tr><th>#</th><th>Paso</th><th>Estado que debe quedar</th></tr>
+<tr><td class="n">1</td><td>Volumen del sistema en 0. Conectar parlante o interfaz.</td><td>Silencio seguro.</td></tr>
+<tr><td class="n">2</td><td>Conectarse a la red local de la orquesta.</td><td>Todas las laptops en la misma red.</td></tr>
+<tr><td class="n">3</td><td>Doble clic en <code>tocar.bat</code> (pasa la IP local a la app).</td><td>Se abre la ventana "The World Looks White / The World Looks Red" en silencio.</td></tr>
+<tr><td class="n">4</td><td>Escribir el nombre. Director: <b>Crear sala</b> y leer su IP en voz alta. Resto: <b>Unirse a la sala</b> con esa IP.</td><td>El director ve la lista con las 7 estaciones.</td></tr>
+<tr><td class="n">5</td><td>Elegir el instrumento de la Sección 2 en el menú y entrar a la Sección 1 (zumbido).</td><td>Zumbido en intensidad 0 (estado inicial conocido).</td></tr>
+<tr><td class="n">6</td><td>Subir el volumen del sistema al nivel acordado (2.3) y probar el zumbido 2 s.</td><td>Nivel de referencia comprobado.</td></tr>
+</table>
+<p class="dim">Lo lento (instalar ChucK) se hace antes del día del concierto, no durante el montaje.</p>
+
+<h3>2.3 Controles y nivel de referencia</h3>
+<table>
+<tr><th>Rol</th><th>Control</th><th>Qué hace</th><th>Nivel de referencia</th></tr>
+<tr><td>Zumbido</td><td>Arrastrar mouse/trackpad (o flechas ↑ ↓)</td><td>Intensidad (volumen + brillo), suavizada</td><td>Máximo de la S1 ≈ pico de la sala sin molestar; pedal de S2 casi inaudible</td></tr>
+<tr><td>Órgano, violín, piano, cello, guitarra, batería</td><td><kbd>`</kbd> <kbd>1</kbd>…<kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd> (1 fila) · + <kbd>Q</kbd>…<kbd>]</kbd> en zigzag (2 filas)</td><td>Cada tecla toca un acorde o una frase completa de la partitura cuando la nota cae a la línea</td><td>Panel "Volumen" en 1,0</td></tr>
+<tr><td>Piano</td><td>Panel</td><td>Graves, cents, 2.º piano, chorus, brillo, sala</td><td>graves 0,5 · sala 0,12</td></tr>
+<tr><td>Cello</td><td>Panel</td><td>Eco, sala</td><td>valores por defecto</td></tr>
+<tr><td>Guitarra</td><td>Panel</td><td>Distorsión</td><td>a fijar en ensayo</td></tr>
+<tr><td>Todos</td><td>Volumen del sistema operativo</td><td>Nivel general de la estación</td><td>a fijar en ensayo con sonómetro (misma cifra en todas)</td></tr>
+</table>
+<p class="dim">Teclado MIDI: opcional, para quien tenga uno (el órgano lo acepta). No se necesita para tocar la obra.</p>
+
+<h3>2.4 Mensajes OSC</h3>
+<p>Puertos UDP: el director escucha en <b>47900</b>, los demás en <b>47901</b>.</p>
+<table>
+<tr><th>Mensaje</th><th>Argumentos</th><th>De → a</th><th>Para qué</th></tr>
+<tr><td><code>/sala/unirse</code></td><td>s nombre, s instrumento, s ip</td><td>estación → director</td><td>Entrar a la sala</td></tr>
+<tr><td><code>/sala/instrumento</code></td><td>s nombre, s instrumento</td><td>estación → director</td><td>Avisar qué instrumento eligió</td></tr>
+<tr><td><code>/sala/lista</code></td><td>s lista</td><td>director → todas</td><td>Quién está y con qué instrumento</td></tr>
+<tr><td><code>/sala/empezar</code></td><td>f retardo (1,0 s)</td><td>director → cada estación</td><td>Partir la Sección 2: todas arrancan <i>retardo</i> segundos después de recibirlo; el director también espera ese segundo</td></tr>
+<tr><td><code>/sala/detener</code></td><td>i 0</td><td>director → todas</td><td>Parar (ensayo)</td></tr>
+<tr><td><code>/sala/salir</code></td><td>s nombre</td><td>estación → director</td><td>Salir de la sala</td></tr>
+</table>
+
+<h3>2.5 Latencia y qué pasa si se pierde un mensaje</h3>
+<ul>
+  <li><b>Latencia al tocar:</b> el sonido sale en la misma laptop que recibe la tecla; no pasa por la red. Es lo que más importaba y por eso se eligió ChucK en vez de una app web.</li>
+  <li><b>Sincronía entre laptops:</b> la red solo se usa una vez, para el "Empezar". Después cada laptop cuenta su propio tiempo con la partitura. Si la red se cae <i>después</i> de empezar, nadie se detiene.</li>
+  <li><b>Pérdida del "Empezar":</b> se envía una sola vez por UDP, sin confirmación. Una estación que no lo recibe se queda esperando. El director lo ve (esa pantalla no avanza) → ver plan de contingencia.</li>
+</ul>
+<div class="pendiente"><b>Pendiente (falta medir con el ensamble):</b> (1) desfase entre laptops al recibir <code>/sala/empezar</code> en la red del laboratorio (grabar con un micrófono un golpe de batería en 2 laptops y medir la diferencia); (2) latencia tecla → sonido en las OLUC con y sin interfaz; (3) deriva del reloj de cada laptop durante los 6:40 de la S2. Resultados: ____</div>
+
+<h3>2.6 Plan de contingencia</h3>
+<table>
+<tr><th>Si falla…</th><th>Se nota en…</th><th>Qué se hace</th></tr>
+<tr><td>La red antes de empezar</td><td>La lista del director no muestra a todos</td><td>Todos usan <b>Tocar solo</b>. El director cuenta 3-2-1 con la mano y todos aprietan <b>Empezar</b> a la vez (sincronía a ojo, ±0,2 s).</td></tr>
+<tr><td>Una estación no recibe "Empezar"</td><td>Su pantalla no avanza</td><td>Esa estación no entra en la S2; tapa con su zumbido (vuelve a la Sección 1) a nivel bajo. El resto sigue.</td></tr>
+<tr><td>Una laptop se cuelga</td><td>Silencio de ese rol</td><td>Las demás siguen (no dependen de ella). Si alcanza, reabrir <code>tocar.bat</code> y tocar zumbido.</td></tr>
+<tr><td>Sin sonido en una estación</td><td>No se escucha al apretar</td><td>Revisar volumen del sistema y salida de audio; cambiar a audífonos/parlante de respaldo.</td></tr>
+<tr><td>ChucK no está instalado en una OLUC</td><td>Al montar</td><td>Usar la laptop personal del integrante, con todo instalado de antes.</td></tr>
+<tr><td>Saturación / volumen excesivo</td><td>Distorsión en sala</td><td>Bajar el volumen del sistema; los limitadores de la app evitan picos digitales.</td></tr>
+</table>
+
+<!-- ======================= PARTE 3 ======================= -->
+<h2 id="p3" class="salto">Parte 3 · Registro de decisiones</h2>
+<div class="pendiente"><b>Esta parte la escribe Alvaro con sus palabras</b> (lo exige el enunciado). Abajo quedan las preguntas guía y los hechos con fecha para apoyarse; hay que reemplazarlos por el texto propio.</div>
+
+<h3>3.1 Preguntas y riesgos de la T1 y qué pasó con ellos</h3>
+<p class="dim">Notas de apoyo: en la T1 la obra era <i>Order</i> con la app en Python (Keyboard Instruments). Riesgo principal: latencia al tocar con el teclado del computador. → Se rehízo en ChucK (26-11-2026). ¿Qué otros riesgos había y cómo se resolvieron?</p>
+<p>____</p>
+
+<h3>3.2 Problemas encontrados con el ensamble</h3>
+<p class="dim">Notas de apoyo: el pasaje rápido era imposible de tocar nota por nota → modo juego (626 notas del órgano → 89 presiones; luego 175 con el órgano agudo). Sonidos que no convencían (piano "muy malo" → rehecho con muestras CC0 + segundo piano desafinado y chorus). ¿Qué pasó en los ensayos con el grupo?</p>
+<p>____</p>
+
+<h3>3.3 Cambios respecto de la T1 y por qué</h3>
+<p class="dim">Notas de apoyo: cambio de obra (Order → The World Looks White / Red); cambio de lenguaje (Python → ChucK, por latencia); dos secciones; 7 estaciones; red OSC con un solo mensaje de partida.</p>
+<p>____</p>
+
+<h3>3.4 Problemas abiertos</h3>
+<p class="dim">Notas de apoyo: la Sección 1 (White) solo tiene el zumbido, faltan sus notas (Alvaro está escribiendo el MIDI con la caja musical); falta el órgano grave de 4:58–6:02; falta el sonido de la nota larga del comienzo de Red (tipo oboe); "Empezar" sin confirmación ni reenvío; no se puede entrar a mitad de la S2.</p>
+<p>____</p>
+
+<h3>3.5 Registro del ensamble</h3>
+<div class="pendiente">Falta: grabación (audio o video) de una pasada con el ensamble, con marcas de tiempo de lo que se comenta en 3.1–3.4. Enlace: ____</div>
+
+<!-- ======================= PARTE 4 ======================= -->
+<h2 id="p4" class="salto">Parte 4 · Nota de programa y ficha técnica</h2>
+
+<h3>Nota de programa</h3>
+<div class="card">
+<p><b>The World Looks White / The World Looks Red</b><br>
+<span class="dim">Heaven Pierce Her (2020) · versión para orquesta de laptops de Alvaro Bustos (2026) · ≈ 8:36 · 7 intérpretes (ampliable a 12)</span></p>
+<p>Estos dos temas vienen del soundtrack de <i>ULTRAKILL</i>, un videojuego de acción. Su compositor, Heaven Pierce Her,
+mezcla el metal industrial y la electrónica con instrumentos de iglesia: órgano, campanas, cuerdas. En el juego, el primer
+tema acompaña un lugar en calma y el segundo estalla cuando esa calma se rompe.</p>
+<p>Esta versión toma esa idea al pie de la letra. En <i>White</i>, siete laptops repartidas por la sala hacen un solo
+zumbido: nace del silencio, crece hasta llenar el espacio y se retira. Cada intérprete lo controla arrastrando el mouse,
+escuchando a los demás. Con una señal, la orquesta pasa a <i>Red</i>, y cada laptop se convierte en un instrumento:
+órgano, violín, piano, cello, guitarra distorsionada y batería.</p>
+<p>Nadie toca con un teclado musical. Las notas caen por la pantalla como en un juego de ritmo y cada tecla del computador
+dispara un acorde o una frase completa. Así, una parte que en el original tiene cientos de notas se puede tocar en vivo
+con una mano. Todos los sonidos son síntesis y muestras libres programadas en ChucK por el autor. Al final, cuando calla
+la batería, vuelve a quedar solo el zumbido, que se apaga.</p>
+</div>
+<p class="dim">≈ 230 palabras.</p>
+
+<h3>Ficha técnica</h3>
+<table>
+<tr><th>Estaciones</th><td>7 laptops (escalable a 12). Estación 1 = director y sala OSC.</td></tr>
+<tr><th>Software</th><td>ChucK 1.5.5.9 + ChuGL. App propia: <code>app.ck</code> + <code>lib/</code>, abre con <code>tocar.bat</code> (Windows) / <code>tocar.command</code> (macOS).</td></tr>
+<tr><th>Audio</th><td>Estéreo por estación: parlante de la laptop o interfaz de audio a un parlante activo junto a cada intérprete (7 fuentes en la sala, sin mesa central).</td></tr>
+<tr><th>Interfaces</th><td>Teclado del computador y mouse/trackpad. Teclado MIDI opcional.</td></tr>
+<tr><th>Red</th><td>Red local (Wi-Fi o router), sin internet. OSC por UDP, puertos 47900 y 47901. Un mensaje de partida.</td></tr>
+<tr><th>Visuales</th><td>Solo en la pantalla de cada intérprete (notas que caen). Sin proyección.</td></tr>
+<tr><th>Escenario</th><td>Semicírculo de 7 mesas mirando al director (centro). Zumbido (est. 7) en un extremo; con 12, el 2.º zumbido en el extremo opuesto. Guitarra y batería juntas a un costado; órgano y piano al centro.</td></tr>
+<tr><th>Montaje</th><td>&lt; 5 min con ChucK ya instalado (ver 2.2).</td></tr>
+<tr><th>Duración</th><td>≈ 8:36 (S1 1:30 · transición 0:06 · S2 6:40 · coda 0:20).</td></tr>
+</table>
+
+<!-- ======================= IA ======================= -->
+<h2 id="ia">Declaración de uso de IA</h2>
+<table>
+<tr><th>Herramienta</th><th>Para qué</th></tr>
+<tr><td>Claude Code (Anthropic, modelo Claude Opus)</td><td>Programar la app en ChucK (UI, instrumentos, modo juego, red OSC) y las herramientas en Python que sacan las partituras del MIDI y preparan las muestras CC0; medir audio (espectro, estéreo, desfase entre la grabación y el MIDI); preparar comparaciones en FL Studio; redactar el borrador de este documento (Partes 1, 2 y 4) a partir de la app y de las decisiones de Alvaro.</td></tr>
+</table>
+<p><b>Lo que decidió Alvaro:</b> la obra, la elección de cada sonido escuchando referencias en FL Studio, qué pistas del MIDI usar, el modo juego, la forma con White y Red. La Parte 3 la escribe él.</p>
+<p><b>Ejemplos de prompts:</b></p>
+<ul class="dim">
+  <li>"Necesito que el órgano se toque fácil": de ahí salió el modo juego.</li>
+  <li>"Suena más como a vidrio y como a cerámica… un poco más tiritón": de ahí salió el segundo piano desafinado con chorus.</li>
+  <li>"La aplicación quiero que se llame The World Looks White / The World Looks Red… elegir instrumentos para la sección 1 y para la sección 2".</li>
+  <li>"Necesito que hagas el PDF… en base a toda esta preparación que he hecho de esta aplicación" (este documento).</li>
+</ul>
+<p class="dim">Los sonidos de FL Studio / FLEX se usaron solo como referencia para escuchar; la app no contiene muestras ni motores de FL.</p>
+</main>
+</body>
+</html>

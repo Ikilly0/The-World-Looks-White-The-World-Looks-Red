@@ -1,0 +1,14 @@
+# CelloEnsSusVib.sfz (licencia CC0) | nota_centro desde hasta afinacion_cents archivo
+36 36 37 0 m_36.wav
+40 38 41 0 m_40.wav
+43 42 44 0 m_43.wav
+47 45 48 0 m_47.wav
+50 49 51 0 m_50.wav
+53 52 54 0 m_53.wav
+57 55 58 0 m_57.wav
+60 59 61 0 m_60.wav
+64 62 65 0 m_64.wav
+67 66 68 0 m_67.wav
+71 69 72 0 m_71.wav
+74 73 75 0 m_74.wav
+77 76 77 0 m_77.wav

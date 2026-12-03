@@ -1,0 +1,10 @@
+# audio de la canción original y análisis: solo referencia local, no se sube
+referencia/
+*.wav
+# excepción: las muestras de instrumentos (CC0) sí van en el repo, la app las necesita
+!muestras/**/*.wav
+*.mp3
+*.mkv
+__pycache__/
+# copia vieja de la app que se entregó en la T3 (pesa 28 MB)
+entrega_T3/*.zip

@@ -1,0 +1,7 @@
+# DSoundFontV4.sf2 preset 'Music Box' (banco 0, programa 10), licencia CC0 / Public Domain | caída 12.0 s, soltar 4.0 s | nota_centro desde hasta afinacion_cents archivo
+76 0 76 0 m_76.wav
+78 77 80 0 m_78.wav
+93 81 93 0 m_93.wav
+95 94 95 0 m_95.wav
+97 96 98 0 m_97.wav
+100 99 127 0 m_100.wav
