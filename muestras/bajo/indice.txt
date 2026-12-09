@@ -1,0 +1,6 @@
+# DSoundFontV4.sf2 preset 'Picked Bass' (banco 0, programa 34), licencia CC0 / Public Domain | caída 0.0 s, soltar 0.1 s | nota_centro desde hasta afinacion_cents archivo
+29 0 30 0 m_29.wav
+34 31 35 0 m_34.wav
+38 36 39 0 m_38.wav
+43 40 47 0 m_43.wav
+55 48 127 0 m_55.wav

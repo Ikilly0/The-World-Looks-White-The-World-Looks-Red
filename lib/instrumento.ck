@@ -10,4 +10,7 @@ public class Instrumento
     fun void todoOff() {}
     fun void volumen(float v) {}
     fun void conectar(UGen destino) {}
+    // segundo de la partitura de la nota que viene (se llama justo antes de notaOn). Casi ningún instrumento lo usa;
+    // la guitarra original de Red sí: toca el trozo de la grabación que corresponde a ese momento.
+    fun void tiempo(float segundos) {}
 }

@@ -17,7 +17,10 @@ MIDI_ARPA = r"C:/Users/IKILL/Downloads/THE WORLD LOOKS RED.mid"
 DESFASE_ARPA = 0.5
 COMPASES_ARPA = (1, 17)          # [desde, hasta)
 FUERZA_ARPA = 48                 # como el piano del MIDI principal (velocity ~44)
-SALIDA = Path(__file__).resolve().parent.parent / "partituras" / "red_piano.txt"
+import sys
+# 2026-12-09: Álvaro eligió el piano de "THE WORLD LOOKS RED.mid" (red_piano.txt ya no sale de aquí).
+# Este script arma el piano anterior (MIDI principal + arpa) en red_piano_principal_anterior.txt; con --forzar pisa red_piano.txt.
+SALIDA = Path(__file__).resolve().parent.parent / "partituras" / ("red_piano.txt" if "--forzar" in sys.argv else "red_piano_principal_anterior.txt")
 
 notas, vistas = [], set()
 for a, b, n, v in notas_midi(MIDI, con_fuerza=True)["Grand Piano"]:

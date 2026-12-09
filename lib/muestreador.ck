@@ -75,7 +75,8 @@ public class Muestreador extends Instrumento
     0.04 => float ataqueSeg;
     0.30 => float releaseSeg;
     1.0 => float factorFuerza;
-    0 => int bucle;                    // 1 = las notas largas siguen sonando más allá de la muestra
+    0.2 => float pisoFuerza;           // volumen de la nota más suave (0 = la velocity escala de 0 a 1, sin piso)
+    0 => int bucle;                   // 1 = las notas largas siguen sonando más allá de la muestra
     2.0 => float bucleDesde;           // s de la muestra desde donde se repite
     0.5 => float bucleCruce;           // s del fundido cruzado
     0.8 => float bucleFin;             // s de final suave que trae cada muestra (armar_muestras.py: FINAL)
@@ -99,6 +100,7 @@ public class Muestreador extends Instrumento
     float rateBase[VOCES];             // velocidad de lectura sin el cambio de pitch
     0.0 => float bendSemitonos;        // cambio de pitch actual (semitonos, puede ser fraccionario)
     int vozDeNota[128];
+    int vecesNota[128];                // encendidas sin apagar de cada nota
     for (0 => int i; i < VOCES; i++) { -1 => notaDeVoz[i]; now => finApagado[i]; }
     for (0 => int n; n < 128; n++) -1 => vozDeNota[n];
     eco(0.25, 0.16, 0.30); cantidadSala(0.08); volumen(1.0);
@@ -162,7 +164,8 @@ public class Muestreador extends Instrumento
     fun void notaOn(int nota, float vel)
     {
         if (!cargado || nota < 0 || nota > 127) return;
-        if (vozDeNota[nota] >= 0) notaOff(nota);
+        vecesNota[nota]++;
+        if (vozDeNota[nota] >= 0) soltarVoz(nota);      // la misma nota otra vez: la anterior se suelta
         buscarVoz() => int i;
         if (notaDeVoz[i] >= 0) -1 => vozDeNota[notaDeVoz[i]];
         if (!conectada[i]) { voz[i].outIzq => busIzq; voz[i].outDer => busDer; 1 => conectada[i]; }
@@ -170,10 +173,19 @@ public class Muestreador extends Instrumento
         Math.pow(2, (nota - centro[m] + afinacion[m] / 100.0) / 12.0) => float rate;
         Math.min(1.0, vel * factorFuerza) => float v;
         rate => rateBase[i];
-        voz[i].on(ruta[m], rate * Math.pow(2, bendSemitonos / 12.0), 0.2 + 0.8 * v, ataqueSeg::second, releaseSeg::second);
+        voz[i].on(ruta[m], rate * Math.pow(2, bendSemitonos / 12.0), pisoFuerza + (1.0 - pisoFuerza) * v, ataqueSeg::second, releaseSeg::second);
         nota => notaDeVoz[i]; i => vozDeNota[nota]; now => inicio[i];
     }
+    // Se suelta solo cuando se apagaron todas las veces que se encendió. Si una nota termina justo cuando empieza otra
+    // igual, el apagado de la primera podía llegar después y cortar la segunda (2026-12-09: el bajo de 0:20,8-0:23,5
+    // quedaba en silencio; antes pasó con la caja musical).
     fun void notaOff(int nota)
+    {
+        if (nota < 0 || nota > 127 || vecesNota[nota] <= 0) return;
+        vecesNota[nota]--;
+        if (vecesNota[nota] == 0) soltarVoz(nota);
+    }
+    fun void soltarVoz(int nota)
     {
         if (nota < 0 || nota > 127 || vozDeNota[nota] < 0) return;
         vozDeNota[nota] => int i;
@@ -181,7 +193,7 @@ public class Muestreador extends Instrumento
         voz[i].off();
         now + (releaseSeg + 0.05)::second => finApagado[i];
     }
-    fun void todoOff() { for (0 => int n; n < 128; n++) notaOff(n); }
+    fun void todoOff() { for (0 => int n; n < 128; n++) { 0 => vecesNota[n]; soltarVoz(n); } }
     // cambia el pitch de todo lo que suena (como la rueda de pitch): semitonos, 0 = afinado
     fun void bend(float semitonos)
     {

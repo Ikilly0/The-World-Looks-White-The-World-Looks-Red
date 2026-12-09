@@ -18,6 +18,8 @@ public class Juego
     0.35 => float HUECO;        // si entre dos notas hay menos que esto, siguen en la misma frase (s)
     5.333 => float MAX_FRASE;   // largo máximo de una frase (2 compases a 90 BPM)
     1.5 => float COMBO;         // frases más largas que esto se tocan con 2 teclas
+    0 => int unirLegato;        // 1 = las notas que se tocan pegadas (una empieza cuando termina la anterior) también siguen
+                                // en la misma frase: los pasajes largos y sostenidos quedan en pocas teclas (combos)
     // ------------------------------------------------------------------
 
     // códigos de tecla GLFW: van por POSICIÓN física (sirven con teclado en
@@ -57,10 +59,20 @@ public class Juego
         // 1) agrupar: acordes y frases rápidas
         -1 => int g;
         0.0 => float inicioAcorde;
+        0 => int grupoForzado;      // número de grupo de la partitura del grupo actual (0 = ninguno)
         for (0 => int i; i < n; i++)
         {
             p.inicio[i] => float a;
-            if (g >= 0 && a - inicioAcorde < ACORDE)
+            p.grupo[i] => int gr;
+            if (gr != 0 && g >= 0 && gr == grupoForzado)
+            {
+                // la partitura dice que esta nota va en la misma tecla que la anterior
+                Math.max(gUltimo[g], a) => gUltimo[g]; i => gUltima[g];
+                Math.max(gFin[g], a + p.duracion[i]) => gFin[g];
+                a => inicioAcorde;
+                continue;
+            }
+            if (gr == 0 && grupoForzado == 0 && g >= 0 && a - inicioAcorde < ACORDE)
             {
                 // mismo acorde
                 i => gUltima[g];
@@ -68,7 +80,7 @@ public class Juego
                 if (gUltimo[g] == gIni[g]) Math.max(gNota[g], p.nota[i]) $ int => gNota[g];
                 continue;
             }
-            if (g >= 0 && a - gUltimo[g] < HUECO && a - gIni[g] < MAX_FRASE)
+            if (gr == 0 && grupoForzado == 0 && g >= 0 && (a - gUltimo[g] < HUECO || (unirLegato && a - gFin[g] < HUECO)) && a - gIni[g] < MAX_FRASE)
             {
                 // sigue la frase
                 a => gUltimo[g]; i => gUltima[g];
@@ -82,6 +94,7 @@ public class Juego
             gCarril << 0; gAncho << 1;
             gIni.size() - 1 => g;
             a => inicioAcorde;
+            gr => grupoForzado;
         }
 
         // 2) carriles: las notas representativas, de grave a agudo

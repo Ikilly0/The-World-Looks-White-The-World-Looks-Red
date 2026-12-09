@@ -1,0 +1,7 @@
+# DSoundFontV4 'Finger Bass' (CC0) sin caída y alargado (armar_bajo_sostenido.py) | nota_centro desde hasta afinacion_cents archivo
+29 0 30 0 m_29.wav
+33 31 34 0 m_33.wav
+38 35 39 0 m_38.wav
+43 40 46 0 m_43.wav
+52 47 53 0 m_52.wav
+57 54 127 0 m_57.wav

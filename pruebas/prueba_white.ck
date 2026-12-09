@@ -14,7 +14,7 @@ Gain bus[2]; bus[0] => mezcla.chan(0); bus[1] => mezcla.chan(1);
 
 Muestreador caja;
 caja.cargar(me.dir() + "../muestras/musicbox/");
-0.003 => caja.ataqueSeg; 0.7 => caja.releaseSeg; caja.eco(0.25, 0.16, 0.0); caja.cantidadSala(0.10);
+0.003 => caja.ataqueSeg; 0.7 => caja.releaseSeg; 0.0 => caja.pisoFuerza; caja.eco(0.25, 0.16, 0.0); caja.cantidadSala(0.10);
 caja.conectar(sola);
 caja.limIzq => bus[0]; caja.limDer => bus[1];
 

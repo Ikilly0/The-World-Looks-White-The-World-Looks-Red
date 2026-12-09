@@ -13,18 +13,27 @@
 //    Zumbido  se arrastra el mouse/trackpad para subir o bajar la intensidad.
 //    Caja musical (sección 1, White): igual que el órgano, con las notas de Álvaro.
 //  La obra se toca de corrido: White (sección 1) y, al terminar, Red (sección 2).
+//  Inicio -> "Escuchar ejemplo": la obra completa tocada perfecta con lo que ya está hecho (lib/ejemplo.ck).
 // =====================================================================
 @import "lib/organo.ck"
 @import "lib/violin.ck"
+@import "lib/violin_red.ck"
 @import "lib/piano.ck"
 @import "lib/muestreador.ck"
 @import "lib/violin_tremolo.ck"
 @import "lib/guitarra.ck"
+@import "lib/guitarra_5150.ck"
+@import "lib/bateria_original.ck"
 @import "lib/bateria.ck"
+@import "lib/bajo.ck"
 @import "lib/zumbido.ck"
+@import "lib/synth_vibrato.ck"
+@import "lib/organo_sintetico.ck"
+@import "lib/curvas_white.ck"
 @import "lib/partitura.ck"
 @import "lib/juego.ck"
 @import "lib/red.ck"
+@import "lib/ejemplo.ck"
 
 // ------------------------- AJUSTES ----------------------------------
 "partituras/red_organo.txt" => string PARTITURA_ORGANO;
@@ -37,18 +46,16 @@
 "muestras/cello/" => string MUESTRAS_CELLO;
 "partituras/white_musicbox.txt" => string PARTITURA_MUSICBOX;   // White: caja musical (notas de Álvaro)
 "muestras/musicbox/" => string MUESTRAS_MUSICBOX;   // DSoundFont V4 "Music Box" (licencia CC0)
-"referencia/fondo_white.wav" => string FONDO_WHITE;  // grabación de White de Álvaro (no se sube a GitHub)
 155.0 => float LARGO_WHITE;        // s que dura White (en la grabación la música se corta en el segundo 155); después sigue Red
 500 => int MAX_GRUPOS;            // bloques como máximo por partitura
 3.0 => float CUENTA_SEG;           // cuenta regresiva antes de empezar
 0.27 => float PANEL_INICIAL;       // ancho inicial del panel derecho (fracción de la ventana)
 0.35 => float ANTES;               // se puede apretar hasta esto antes de tiempo (s)
 0.50 => float DESPUES;             // ... y hasta esto después (s)
+2.5 => float TARDE_MAX;            // los bloques largos se pueden apretar hasta la mitad de su largo tarde (máx. esto): entran a tiempo
 0.35 => float JUNTAS;              // las dos teclas de un combo: con esta diferencia como máximo (s)
-"referencia/fondo_red.wav" => string CANCION_FONDO;   // grabación para tocar encima (no se sube a GitHub)
-0.058 => float DESFASE_FONDO;      // la grabación va 0,058 s detrás del MIDI (medido golpe a golpe con la batería)
-329.0 => float SALTO_FONDO;        // cerca de 5:29 la grabación se atrasa 0,04 s más que el MIDI
-0.04 => float SALTO_FONDO_SEG;
+1.5 => float NIVEL_EJEMPLO_WHITE;  // volumen general del ejemplo en White (solo la caja musical)
+0.20 => float NIVEL_EJEMPLO_RED;   // 2026-12-09: con todos los instrumentos de Red (cello incluido), igual que pruebas/prueba_ejemplo.ck (0,36 antes)
 // --------------------------------------------------------------------
 
 "" => string miIp;
@@ -59,48 +66,48 @@ if (miIp == "") "(desconocida: abre la app con tocar.bat)" => miIp;
 fun string nombreNota(int n) { return NOMBRES_NOTA[n % 12] + (n / 12 - 1); }
 
 // ------------------------- AUDIO ------------------------------------
-Organo organo;   organo.conectar(dac);
+Organo organo;   organo.conectar(dac); organo.volumen(0.7);   // 2026-12-09: Álvaro pidió el órgano más bajo (-3 dB), también en el ejemplo
 Violin violin;   violin.conectar(dac);
+// violín de Red (2026-12-09): VSCO solista + spiccato (CC0); si faltan las muestras queda el sintetizado
+1.8 => float NIVEL_VIOLIN_RED;   // medido en la mezcla (igual que pruebas/prueba_ejemplo.ck)
+ViolinRed violinRed; violinRed.cargar(me.dir() + "muestras/"); violinRed.conectar(dac); violinRed.volumen(NIVEL_VIOLIN_RED);
 Piano piano;     piano.conectar(dac);  piano.cargar(me.dir() + MUESTRAS_PIANO);
-Muestreador cello; cello.conectar(dac); cello.cargar(me.dir() + MUESTRAS_CELLO);
+1.25 => float NIVEL_CELLO;        // 2026-12-09: medido, deja el cello al nivel del violín
+Muestreador cello; cello.conectar(dac); cello.cargar(me.dir() + MUESTRAS_CELLO); cello.volumen(NIVEL_CELLO);
 Guitarra guitarra; guitarra.conectar(dac);
+// guitarra de Red elegida por Álvaro (2026-12-09): guitarra real limpia (FreePats, CC0) por un amplificador real
+// capturado (NAM, Peavey 5150 con boost), un acorde grabado por forma (muestras/guitarra_5150/)
+1.6 => float NIVEL_GUITARRA;      // 2026-12-09: Álvaro pidió guitarra y bajo más fuertes (+4 dB), igual que en pruebas/prueba_ejemplo.ck
+Guitarra5150 guitarra5150; guitarra5150.conectar(dac); guitarra5150.cargar(me.dir() + "muestras/guitarra_5150/"); guitarra5150.volumen(NIVEL_GUITARRA);
 Bateria bateria;   bateria.conectar(dac);
+// batería de Red "tal cual" (Álvaro, 2026-12-09: el MIDI de batería está malo): la batería original por compases
+3.2 => float NIVEL_BATERIA_ORIG;   // 2026-12-09: Álvaro pidió la batería más fuerte (+4 dB) y después el doble (+6 dB más)
+BateriaOriginal bateriaOrig; bateriaOrig.conectar(dac); bateriaOrig.cargar(me.dir() + "muestras/bateria_original/bateria_red.wav"); bateriaOrig.volumen(NIVEL_BATERIA_ORIG);
 Muestreador musicbox; musicbox.conectar(dac); musicbox.cargar(me.dir() + MUESTRAS_MUSICBOX);
 0.003 => musicbox.ataqueSeg; 0.7 => musicbox.releaseSeg;   // al soltar se apaga como en FL (unos 24 dB por segundo)
+0.0 => musicbox.pisoFuerza;   // velocity sin piso: los golpecitos suaves de 1:08-1:35 bajan hasta ~-25 dB
 musicbox.eco(0.25, 0.16, 0.0); musicbox.cantidadSala(0.10);
 ViolinTremolo violinWhite; violinWhite.conectar(dac); violinWhite.cargar(me.dir() + "muestras/");   // VSCO violines + violas en trémolo (CC0)
-["Órgano", "Violín", "Piano", "Cello", "Guitarra", "Batería", "Caja musical", "Violín (trémolo)"] @=> string NOMBRE_INST[];
-["órgano", "violín", "piano", "cello", "guitarra", "batería", "caja musical", "violín (trémolo)"] @=> string NOMBRE_INST_MIN[];
-["Órgano", "Violín", "Piano", "Cello", "Guitarra", "Batería"] @=> string NOMBRE_INST_RED[];   // los de la sección 2
-0 => int instActual;               // 0 órgano, 1 violín, 2 piano, 3 cello, 4 guitarra, 5 batería, 6 caja musical (White), 7 violín con trémolo (White)
+SynthVibrato synthVib; synthVib.conectar(dac);   // el synth con vibrato del comienzo de Red (fagot sintético)
+// bajo de Red (2026-12-09, elegido por Álvaro): Finger Bass sin caída + senoidal grave, constante (lib/bajo.ck, CC0)
+2.29 => float NIVEL_BAJO;         // medido: mismo volumen que tenía el Picked en la mezcla
+Bajo bajo; bajo.conectar(dac); bajo.cargar(me.dir() + "muestras/bajo_finger/"); bajo.volumen(NIVEL_BAJO);
+OrganoSintetico orgSint; orgSint.conectar(dac);   // el Sol agudo y bajito de White (por ahora solo en el ejemplo)
+["Órgano", "Violín", "Piano", "Cello", "Guitarra", "Batería", "Caja musical", "Violín (trémolo)", "Synth (vibrato)", "Synth 1", "Bajo"] @=> string NOMBRE_INST[];
+["órgano", "violín", "piano", "cello", "guitarra", "batería", "caja musical", "violín (trémolo)", "synth", "synth 1", "bajo"] @=> string NOMBRE_INST_MIN[];
+["Órgano", "Violín", "Piano", "Cello", "Guitarra", "Batería", "Synth (vibrato)", "Bajo"] @=> string NOMBRE_INST_RED[];   // los de la sección 2
+// índice de la lista de Red -> número de instrumento (el synth es el 8, el bajo el 10)
+fun int instDeRed(int i) { if (i == 6) return 8; if (i == 7) return 10; return i; }
+// 1 = en el juego, las notas pegadas (legato) van en la misma frase: los pasajes largos quedan en pocas teclas (combos).
+// 2026-12-09, Álvaro: "que todo sea sencillo de tocar; las secciones largas de la guitarra, con combos".
+// órgano, violín, piano, cello, guitarra, batería, caja, violín W, synth, synth 1, bajo
+[0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1] @=> int LEGATO_INST[];
+0 => int SYNTH_LIBRE;              // 0 = el synth con vibrato se toca con bloques (partitura de sus 3 entradas); 1 = libre (pantalla 6)
+0 => int instActual;               // 0 órgano, 1 violín, 2 piano, 3 cello, 4 guitarra, 5 batería, 6 caja musical (White), 7 violín con trémolo (White), 8 synth con vibrato (Red), 9 Synth 1 (White), 10 bajo (Red)
 organo @=> Instrumento @ inst;     // el instrumento que se está tocando
-Zumbido zumbido; zumbido.conectar(dac);
+Zumbido zumbido; zumbido.conectar(dac); zumbido.cargar(me.dir() + "muestras/zumbido/");   // el Menacing Hum que eligió Álvaro
 spork ~ zumbido.motor();
 Red red;
-
-// canción de fondo: la grabación original, bajita, para tocar encima
-SndBuf2 fondo => Gain volFondo => dac;
-0 => fondo.rate;
-0 => int fondoCargado;             // 1 = cargado, -1 = no existe el archivo
-CANCION_FONDO => string archivoFondo;   // Red o White, según la sección
-fun void elegirFondo(string ruta)
-{
-    if (ruta == archivoFondo) return;
-    0 => fondo.rate;
-    ruta => archivoFondo;
-    0 => fondoCargado;
-}
-fun void cargarFondo()
-{
-    if (fondoCargado != 0) return;
-    FileIO f;
-    if (!f.open(me.dir() + archivoFondo, FileIO.READ)) { -1 => fondoCargado; return; }
-    f.close();
-    44100 => fondo.chunks;         // lee el archivo de a poco (no traba la app)
-    me.dir() + archivoFondo => fondo.read;
-    0 => fondo.rate;
-    1 => fondoCargado;
-}
 
 // teclado MIDI opcional (si hay uno conectado, toca el órgano directo)
 "sin teclado MIDI" => string midiNombre;
@@ -130,8 +137,37 @@ Partitura partPiano;   partPiano.cargar(me.dir() + PARTITURA_PIANO);
 Partitura partCello;   partCello.cargar(me.dir() + PARTITURA_CELLO);
 Partitura partGuitarra; partGuitarra.cargar(me.dir() + PARTITURA_GUITARRA);
 Partitura partBateria; partBateria.cargar(me.dir() + PARTITURA_BATERIA);
+Partitura partBateriaTramos; partBateriaTramos.cargar(me.dir() + "partituras/red_bateria_tramos.txt");   // un bloque = 2 compases
 Partitura partMusicbox; partMusicbox.cargar(me.dir() + PARTITURA_MUSICBOX);
 Partitura partViolinWhite;          // vacía: el violín de White se toca libre (pantalla 4), sin bloques
+Partitura partSynth; partSynth.cargar(me.dir() + "partituras/red_synth_vibrato.txt");   // sus 3 entradas (0:00, 1:42, 4:31)
+Partitura partBajo; partBajo.cargar(me.dir() + "partituras/red_bajo.txt");
+
+// "Escuchar ejemplo": la obra completa tocada perfecta con lo que ya tiene partitura.
+// Suenan los instrumentos que Álvaro ya aprobó: caja musical + zumbido + Sol agudo (White); órgano, violín, piano, cello,
+// guitarra, batería, bajo y synth con vibrato (Red). Mismos niveles que pruebas/prueba_ejemplo.ck.
+// El zumbido y el Sol agudo (órgano sintético) entran y salen de a poco: siguen curvas (partituras/white_curvas.txt,
+// con los tiempos que dictó Álvaro y la forma medida en la grabación).
+// Guitarra de Red: guitarra real por el 5150 (elegida por Álvaro, 2026-12-09).
+// Violín de Red (2026-12-09, Álvaro: "termina el violín"): VSCO solista + spiccato. Cello: todavía no decidido.
+// El violín de White y el zumbido se tocan libres (sin partitura): tampoco suenan.
+Ejemplo ejemplo;
+ejemplo.agregar(musicbox, partMusicbox, 0.0);
+ejemplo.agregar(organo, partOrgano, LARGO_WHITE);
+ejemplo.agregar(piano, partPiano, LARGO_WHITE);
+if (bateriaOrig.cargado) ejemplo.agregar(bateriaOrig, partBateriaTramos, LARGO_WHITE);
+if (guitarra5150.cargado) ejemplo.agregar(guitarra5150, partGuitarra, LARGO_WHITE);
+if (violinRed.cargado) ejemplo.agregar(violinRed, partViolin, LARGO_WHITE);
+// 2026-12-09 (Álvaro: "todo está aprobado"): cello, bajo y synth con vibrato también (igual que pruebas/prueba_ejemplo.ck)
+ejemplo.agregar(cello, partCello, LARGO_WHITE);
+ejemplo.agregar(bajo, partBajo, LARGO_WHITE);
+ejemplo.agregar(synthVib, partSynth, LARGO_WHITE);
+CurvasWhite curvasWhite; curvasWhite.cargar(me.dir() + "partituras/white_curvas.txt");
+zumbido @=> curvasWhite.zumbido.z; orgSint @=> curvasWhite.sol.o;
+ejemplo.agregarCurva(curvasWhite.zumbido);
+ejemplo.agregarCurva(curvasWhite.sol);
+ejemplo.nivel(0.0, NIVEL_EJEMPLO_WHITE);
+ejemplo.nivel(LARGO_WHITE, NIVEL_EJEMPLO_RED);
 partOrgano @=> Partitura @ part;   // la partitura del instrumento actual
 part.nota.size() => int nNotas;
 UI_Int filasTeclas(0);             // 0 = una fila (números), 1 = dos filas (números + QWERTY)
@@ -165,6 +201,7 @@ GG.scene().backgroundColor(@(0.04, 0.04, 0.07));
 GGen raizOrgano;
 GGen raizZumbido;
 GGen raizViolin;                   // violín de White: tocar libre
+GGen raizSynth;                    // synth con vibrato de Red: tocar libre
 -3.4 => float LINEA_Y;             // donde los bloques "llegan"
 -5.0 => float PISO_Y;              // borde de abajo de la ventana
 
@@ -286,72 +323,187 @@ ayudaViolin.size(0.25); ayudaViolin.pos(@(0, -4.4, 0.5));
 ayudaViolin.text("tecla 1 = G#5    tecla 2 = A#5    |    arriba/abajo: pitch    izquierda/derecha: intensidad");
 GPlane puntoViolin; FlatMaterial puntoViolinMat; puntoViolin.mat(puntoViolinMat);
 puntoViolin.sca(@(0.3, 0.3, 1)); puntoViolin --> raizViolin;
+// ---- el plano lo usan el violín de White y el Synth 1 (mismo modo de tocar) ----
+0 => int planoInst;                        // 0 = violín (trémolo), 1 = Synth 1
+// Synth 1 (Álvaro, 2026-12-08): tecla 1 = G#5 que baja a G5 (lo que escribió en FL, compases 4-8);
+// tecla 2 = A#5 que baja en glissando hasta G5 (su segunda parte; primero dijo B5 -> G#5, pero en su FL
+// el pitch del canal estaba corrido un semitono arriba). Arriba del marco = la nota, abajo = la de abajo.
+[49, 50] @=> int TECLA_SYNTH1[];           // teclas 1 y 2
+[68, 70] @=> int NOTA_SYNTH1[];            // G#5, A#5 (FL)
+["G#5", "A#5"] @=> string NOMBRE_NOTA_SYNTH1[];
+[-1.0, -3.0] @=> float RANGO_SYNTH1[];     // abajo del todo: las dos llegan a G5
+TECLA_VIOLIN_W @=> int TECLAS_P[];
+NOTA_VIOLIN_W @=> int NOTAS_P[];
+NOMBRE_NOTA_VIOLIN_W @=> string NOMBRES_P[];
+RANGO_VIOLIN_W @=> float RANGOS_P[];
+UI_Float volumenSynth1(4.0);               // 1 = nivel de la grabación (muy bajito); 4 = +12 dB para tocarlo
+UI_Float desafineSynth1(1.0);
+fun void usarPlano(int cual)
+{
+    planoTodoOff();
+    cual => planoInst;
+    if (cual == 0)
+    {
+        TECLA_VIOLIN_W @=> TECLAS_P; NOTA_VIOLIN_W @=> NOTAS_P; NOMBRE_NOTA_VIOLIN_W @=> NOMBRES_P; RANGO_VIOLIN_W @=> RANGOS_P;
+    }
+    else
+    {
+        TECLA_SYNTH1 @=> TECLAS_P; NOTA_SYNTH1 @=> NOTAS_P; NOMBRE_NOTA_SYNTH1 @=> NOMBRES_P; RANGO_SYNTH1 @=> RANGOS_P;
+        orgSint.volumen(volumenSynth1.val());
+    }
+    ayudaViolin.text(textoTeclasPlano("    ") + "    |    arriba/abajo: pitch    izquierda/derecha: intensidad");
+    0 => ultimaTeclaViolinW;
+    for (0 => int i; i < teclaViolinAntes.size(); i++) 0 => teclaViolinAntes[i];
+}
+// "tecla 1 = G#5 (baja a G5)" para cada tecla del instrumento del plano (las teclas son de la fila de números)
+fun string textoTeclasPlano(string sep)
+{
+    "" => string s;
+    for (0 => int k; k < TECLAS_P.size(); k++)
+    {
+        if (k > 0) sep +=> s;
+        "tecla " + (TECLAS_P[k] - 48) + " = " + NOMBRES_P[k] + " (baja a " + nombreFL(NOTAS_P[k] + (RANGOS_P[k] $ int)) + ")" +=> s;
+    }
+    return s;
+}
+fun void planoOn(int n) { if (planoInst == 0) violinWhite.notaOn(n, 0.8); else orgSint.notaOn(n, 1.0); }
+fun void planoOff(int n) { if (planoInst == 0) violinWhite.notaOff(n); else orgSint.notaOff(n); }
+fun void planoBend(float st) { if (planoInst == 0) violinWhite.bend(st); else orgSint.bend(st); }
+fun void planoIntensidad(float v) { if (planoInst == 0) violinWhite.intensidad(v); else orgSint.intensidad(Math.pow(v, 1.5)); }
+fun void planoTodoOff()
+{
+    -1 => tocandoViolinW;
+    violinWhite.todoOff();
+    orgSint.todoOff(); orgSint.bend(0.0); orgSint.intensidad(1.0);   // el ejemplo lo usa con intensidad 1 y sin bend
+}
+
+// guías de notas en la zona (pedido de Álvaro, 2026-12-08): una línea por semitono con su nombre,
+// y una línea tenue en la mitad entre dos notas (el umbral: desde ahí suena más cerca de la otra)
+// el plano donde se toca va enmarcado, con margen a los cuatro lados (pedido de Álvaro, 2026-12-08)
+3.3 => float PLANO_ARRIBA;                 // y del borde de arriba (deja lugar al texto de estado)
+-3.7 => float PLANO_ABAJO;                 // y del borde de abajo (deja lugar a la ayuda)
+0.9 => float PLANO_MARGEN_X;               // margen a izquierda y derecha
+0.45 => float PLANO_PAD_Y;                 // las líneas de las notas van adentro, separadas del marco
+PLANO_ARRIBA - PLANO_PAD_Y => float NOTA_ARRIBA_Y;   // y de la nota de la tecla
+PLANO_ABAJO + PLANO_PAD_Y => float NOTA_ABAJO_Y;     // y de la nota más baja
+GPlane planoFondo; FlatMaterial planoFondoMat; planoFondo.mat(planoFondoMat);
+planoFondoMat.color(@(0.10, 0.11, 0.15)); planoFondo --> raizViolin;
+GPlane planoBorde[4]; FlatMaterial planoBordeMat; planoBordeMat.color(@(0.70, 0.72, 0.85));
+for (0 => int i; i < 4; i++) { planoBorde[i].mat(planoBordeMat); planoBorde[i] --> raizViolin; }
+4 => int MAX_GUIAS_VIOLIN_W;               // hasta 3 semitonos de rango -> 4 notas
+GPlane guiaNotaW[MAX_GUIAS_VIOLIN_W]; FlatMaterial guiaNotaWMat[MAX_GUIAS_VIOLIN_W];
+GText guiaNotaWTxt[MAX_GUIAS_VIOLIN_W];
+GPlane umbralW[MAX_GUIAS_VIOLIN_W]; FlatMaterial umbralWMat;
+umbralWMat.color(@(0.30, 0.30, 0.38));
+for (0 => int i; i < MAX_GUIAS_VIOLIN_W; i++)
+{
+    guiaNotaW[i].mat(guiaNotaWMat[i]); guiaNotaW[i] --> raizViolin;
+    umbralW[i].mat(umbralWMat); umbralW[i] --> raizViolin;
+    guiaNotaWTxt[i] --> raizViolin; guiaNotaWTxt[i].size(0.32);
+}
+0 => int ultimaTeclaViolinW;               // las guías muestran el rango de la última tecla tocada
+["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] @=> string NOTAS_FL[];
+fun string nombreFL(int midi) { return NOTAS_FL[midi % 12] + (midi / 12); }   // FL: 60 = C5
+
+// ------------------------- SYNTH CON VIBRATO DE RED: TOCAR LIBRE ----
+// Sin bloques ni partitura: las notas las escribe Álvaro (2026-12-07). Por ahora, las del comienzo:
+//   tecla 1 = B4, tecla 2 = C5, tecla 3 = D5 (nombres de FL), suenan mientras se mantienen.
+//   Suena en Red 0:00-0:14, 1:44-2:07 y ~4:31-4:57. Para agregar notas, sumar en estas tablas.
+[49, 50, 51] @=> int TECLA_SYNTH[];          // códigos de las teclas 1, 2 y 3
+[59, 60, 62] @=> int NOTA_SYNTH[];           // B4, C5, D5 (FL)
+["B4", "C5", "D5"] @=> string NOMBRE_NOTA_SYNTH[];
+int teclaSynthAntes[3];
+-1 => int tocandoSynth;                      // índice de la nota que suena (-1 = ninguna)
+GText textoSynth --> raizSynth;
+textoSynth.size(0.5); textoSynth.pos(@(0, 1.0, 0.5));
+GText ayudaSynth --> raizSynth;
+ayudaSynth.size(0.25); ayudaSynth.pos(@(0, -4.4, 0.5));
+ayudaSynth.text("tecla 1 = B4    tecla 2 = C5    tecla 3 = D5    (mantener)");
+UI_Float volumenSynth(1.0);
+UI_Float vibratoSynth(40.0);
+UI_Float salaSynth(0.15);
 
 // ------------------------- ESTADO DE LA APP -------------------------
-0 => int pantalla;                 // 0 inicio, 1 elegir, 2 tocar con bloques, 3 tocar zumbido, 4 violín de White libre
-UI_String nombre("Jugador");
+0 => int pantalla;                 // 0 inicio, 1 elegir, 2 tocar con bloques, 3 tocar zumbido, 4 violín de White libre, 5 escuchar ejemplo, 6 synth de Red libre
 UI_String ipHost("192.168.");
+0 => int pidiendoIp;               // 1 = en el inicio se abrió "Unirse a sala" y se pide la IP del anfitrión
+// en la sala cada laptop se muestra con el final de su IP (ya no se pide nombre)
+fun string nombreLaptop()
+{
+    miIp.rfind(".") => int p;
+    if (p < 0 || miIp.charAt(0) == '(') return "Laptop";
+    return "Laptop " + miIp.substring(p + 1);
+}
 UI_Bool guia(false);
 UI_Int velocidad(2);               // 0 = 50%, 1 = 75%, 2 = 100%
 [0.5, 0.75, 1.0] @=> float FACTOR_VEL[];
 ["50 %", "75 %", "100 %"] @=> string NOMBRE_VEL[];
 UI_Float velocidadCaida(2.2);      // unidades de pantalla por segundo
-UI_Float volumenOrgano(1.0);
+UI_Float volumenOrgano(0.7);
 UI_Int notaZumbido(0);
-UI_Int octavaZumbido(2);
+UI_Int octavaZumbido(1);           // octava 1 + Do = MIDI 24 (Do1): el zumbido suena tal cual la grabación
 UI_Float intensidadUI(0.0);
 UI_Bool desdeOrgano(false);        // practicar desde donde entra el órgano (si no, la canción completa)
-UI_Bool conFondo(true);            // sonar la canción original de fondo (si está en este computador)
-cargarFondo();
-if (fondoCargado != 1) false => conFondo.val;
-UI_Float volumenFondo(0.15);
-volumenFondo.val() => volFondo.gain;
 
 0 => int reproduciendo;
 1 => int seccionActual;            // 1 = The World Looks White, 2 = The World Looks Red (se pasa sola de 1 a 2)
 UI_Bool empezarEnRed(false);      // solo para practicar: saltarse White
-UI_Int instSeccion1(0);            // 0 caja musical, 1 violín con trémolo, 2 zumbido
-["Caja musical", "Violín (trémolo)", "Zumbido"] @=> string NOMBRE_SECCION1[];
+UI_Int instSeccion1(0);            // 0 caja musical, 1 violín con trémolo, 2 zumbido, 3 Synth 1
+["Caja musical", "Violín (trémolo)", "Zumbido", "Synth 1"] @=> string NOMBRE_SECCION1[];   // el pitido se quitó (Álvaro no lo va a hacer)
 UI_Int instSeccion2(0);            // índice en NOMBRE_INST_RED
+UI_Int modoBateria(0);             // 0 batería + platillos, 1 solo batería, 2 solo platillos
+["Batería + platillos", "Solo batería", "Solo platillos"] @=> string NOMBRE_MODO_BATERIA[];
 time tInicio;
 0.0 => float desde;                // segundo de la canción donde se empezó
 0 => int generacion;               // cambia al detener: corta los grupos que estaban sonando
 0 => int aciertos;
 0 => int perdidos;
 
+// en sala siempre al 100 % (todos tienen que ir al mismo ritmo)
+fun float factorVel() { return red.modo != 0 ? 1.0 : FACTOR_VEL[velocidad.val()]; }
+
 fun float tiempoCancion()
 {
     if (!reproduciendo) return desde - CUENTA_SEG;
-    return desde + ((now - tInicio) / second) * FACTOR_VEL[velocidad.val()] - CUENTA_SEG;
+    return desde + ((now - tInicio) / second) * factorVel() - CUENTA_SEG;
 }
 
-// pone la grabación en el punto de la canción donde va el juego
-fun void sincronizarFondo()
+// ---- reloj común de la obra (sala por Wi-Fi, lib/red.ck) ----
+// tiempo de la obra = segundos desde que empieza White (en Red se le suma LARGO_WHITE)
+fun float obraActual() { return (seccionActual == 2 ? LARGO_WHITE : 0.0) + tiempoCancion(); }
+// le avisa a la red dónde está el reloj (después de cada cambio)
+fun void marcarReloj()
 {
-    if (!reproduciendo || !conFondo.val() || fondoCargado != 1) { 0 => fondo.rate; return; }
-    tiempoCancion() => float t;
-    if (t < 0) { 0 => fondo.rate; return; }
-    DESFASE_FONDO => float desfase;
-    if (t >= SALTO_FONDO) SALTO_FONDO_SEG +=> desfase;
-    if (archivoFondo == FONDO_WHITE) 0.0 => desfase;   // la partitura de White sale de la misma grabación
-    ((t + desfase) * (second / samp)) $ int => fondo.pos;
-    FACTOR_VEL[velocidad.val()] => fondo.rate;
+    reproduciendo => red.corriendo;
+    if (reproduciendo) now - obraActual()::second => red.ancla;
 }
-
-// espera el fin de la cuenta regresiva y arranca la grabación
-fun void arrancarFondo(int gen)
+// mueve el reloj para que la obra vaya en el segundo T (lo usa el invitado para seguir al anfitrión)
+fun void ponerObra(float T)
 {
-    (desde - tiempoCancion()) / FACTOR_VEL[velocidad.val()] => float espera;
-    if (espera > 0) espera::second => now;
-    if (gen != generacion) return;
-    sincronizarFondo();
-    // al pasar por SALTO_FONDO se vuelve a sincronizar (salta 0,04 s de la grabación)
-    if (tiempoCancion() < SALTO_FONDO)
+    if (!reproduciendo) return;
+    T => float tc;
+    if (seccionActual == 2) T - LARGO_WHITE => tc;
+    if (tc < -CUENTA_SEG) return;               // (el anfitrión volvió a White: lo arregla "empezar")
+    now - ((tc + CUENTA_SEG - desde) / factorVel())::second => tInicio;
+    marcarReloj();
+    // si el reloj saltó hacia adelante (unirse tarde, seguir al anfitrión), los bloques que ya pasaron no cuentan
+    if (pantalla == 2) for (0 => int k; k < nGrupos; k++) if (estado[k] == 0 && juego.gIni[k] + tarde(k) < tc) 3 => estado[k];
+}
+fun void esperarAjuste() { while (true) { red.ajustar => now; ponerObra(obraActual() + red.correccion); } }
+fun void esperarUnirse()
+{
+    while (true)
     {
-        ((SALTO_FONDO - tiempoCancion()) / FACTOR_VEL[velocidad.val()])::second => now;
-        if (gen == generacion) sincronizarFondo();
+        red.unirseEnCurso => now;
+        // solo si ya está en una pantalla de tocar (si está eligiendo instrumento, parte cuando entre)
+        if (reproduciendo || !(pantalla == 2 || pantalla == 3 || pantalla == 4 || pantalla == 6)) continue;
+        empezarLocal();
+        ponerObra(red.obraAnfitrion);
+        <<< "Sala: me uní en curso, obra en", red.obraAnfitrion >>>;
     }
 }
+spork ~ esperarAjuste();
+spork ~ esperarUnirse();
 
 fun void soltarLibres()
 {
@@ -371,18 +523,17 @@ fun void empezarLocal()
     for (0 => int k; k < nGrupos; k++) 0 => estado[k];
     0 => aciertos; 0 => perdidos;
     1 => reproduciendo;
-    0 => fondo.rate;
-    spork ~ arrancarFondo(generacion);
+    marcarReloj();
 }
 
 fun void detenerLocal()
 {
     0 => reproduciendo;
     generacion++;
-    0 => fondo.rate;
     soltarLibres();
     inst.todoOff();
     for (0 => int c; c < MAX_CARRILES; c++) 0 => brilloCarril[c];
+    marcarReloj();
 }
 
 // rearma el juego con 1 o 2 filas de teclas
@@ -405,17 +556,21 @@ fun void elegirInstrumento(int k)
     inst.todoOff();
     k => instActual;
     if (k == 0) { organo @=> inst; partOrgano @=> part; }
-    else if (k == 1) { violin @=> inst; partViolin @=> part; }
+    else if (k == 1) { if (violinRed.cargado) violinRed @=> inst; else violin @=> inst; partViolin @=> part; }
     else if (k == 2) { piano @=> inst; partPiano @=> part; }
     else if (k == 3) { cello @=> inst; partCello @=> part; }
-    else if (k == 4) { guitarra @=> inst; partGuitarra @=> part; }
-    else if (k == 5) { bateria @=> inst; partBateria @=> part; }
+    else if (k == 4) { if (guitarra5150.cargado) guitarra5150 @=> inst; else guitarra @=> inst; partGuitarra @=> part; }
+    else if (k == 5)
+    {
+        if (bateriaOrig.cargado) { bateriaOrig.ponerModo(modoBateria.val()); bateriaOrig @=> inst; partBateriaTramos @=> part; }
+        else { bateria @=> inst; partBateria @=> part; }
+    }
     else if (k == 6) { musicbox @=> inst; partMusicbox @=> part; }
-    else { violinWhite @=> inst; partViolinWhite @=> part; }
-    elegirFondo(k >= 6 ? FONDO_WHITE : CANCION_FONDO);
-    cargarFondo();
-    (fondoCargado == 1) => conFondo.val;
+    else if (k == 7) { violinWhite @=> inst; partViolinWhite @=> part; }
+    else if (k == 10) { bajo @=> inst; partBajo @=> part; }
+    else { synthVib @=> inst; partSynth @=> part; }
     part.nota.size() => nNotas;
+    LEGATO_INST[k] => juego.unirLegato;
     juego.armar(part, filasTeclas.val() + 1);
     Math.min(juego.grupos(), MAX_GRUPOS) $ int => nGrupos;
     for (0 => int g; g < MAX_GRUPOS; g++) { cabeza[g].sca(@(0, 0, 1)); cola[g].sca(@(0, 0, 1)); comboTexto[g].sca(@(0, 0, 0)); 0 => estado[g]; }
@@ -427,11 +582,14 @@ fun void irA(int p)
 {
     if (pantalla == 2) { detenerLocal(); raizOrgano.detach(); }
     if (pantalla == 3) { zumbido.intensidad(0); raizZumbido.detach(); }
-    if (pantalla == 4) { violinWhite.todoOff(); -1 => tocandoViolinW; raizViolin.detach(); }
+    if (pantalla == 4) { planoTodoOff(); raizViolin.detach(); }
+    if (pantalla == 5) ejemplo.detener();
+    if (pantalla == 6) { detenerLocal(); synthVib.todoOff(); -1 => tocandoSynth; raizSynth.detach(); }
     p => pantalla;
     if (p == 2) { raizOrgano --> GG.scene(); red.elegirInstrumento(NOMBRE_INST[instActual]); }
     if (p == 3) { raizZumbido --> GG.scene(); red.elegirInstrumento("Zumbido"); }
-    if (p == 4) { raizViolin --> GG.scene(); red.elegirInstrumento("Violín (trémolo)"); }
+    if (p == 4) { raizViolin --> GG.scene(); red.elegirInstrumento(planoInst == 0 ? "Violín (trémolo)" : "Synth 1"); }
+    if (p == 6) { raizSynth --> GG.scene(); red.elegirInstrumento("Synth (vibrato)"); }
 }
 
 // ------------------------- LA OBRA: WHITE Y DESPUÉS RED -------------
@@ -445,20 +603,26 @@ fun void irSeccion1()
     {
         // violín de White: tocar libre (teclas 1 y 2 + mouse), sin bloques
         inst.todoOff(); 7 => instActual; violinWhite @=> inst;
-        elegirFondo(FONDO_WHITE); cargarFondo(); (fondoCargado == 1) => conFondo.val;
+        usarPlano(0);
+        irA(4);
+    }
+    else if (instSeccion1.val() == 3)
+    {
+        // Synth 1 (el Sol agudo de White): se toca en el plano, igual que el violín
+        inst.todoOff(); 9 => instActual; orgSint @=> inst;
+        usarPlano(1);
         irA(4);
     }
     else if (instSeccion1.val() == 2)
     {
-        elegirFondo(FONDO_WHITE); cargarFondo(); (fondoCargado == 1) => conFondo.val;
         irA(3);
     }
 }
 fun void irSeccion2()
 {
     2 => seccionActual;
-    elegirInstrumento(instSeccion2.val());
-    irA(2);
+    elegirInstrumento(instDeRed(instSeccion2.val()));
+    irA(instActual == 8 && SYNTH_LIBRE ? 6 : 2);
 }
 // cambia a Red sin detener la canción (todos los computadores lo hacen en el mismo segundo)
 fun void pasarARed()
@@ -468,35 +632,56 @@ fun void pasarARed()
     inst.todoOff();
     zumbido.intensidad(0); 0 => intensidadUI.val;
     2 => seccionActual;
-    elegirInstrumento(instSeccion2.val());     // partitura, juego y grabación de Red
-    if (pantalla == 3) { raizZumbido.detach(); 2 => pantalla; raizOrgano --> GG.scene(); }
-    if (pantalla == 4) { violinWhite.todoOff(); -1 => tocandoViolinW; raizViolin.detach(); 2 => pantalla; raizOrgano --> GG.scene(); }
+    elegirInstrumento(instDeRed(instSeccion2.val()));     // partitura y juego de Red
+    (instActual == 8 && SYNTH_LIBRE ? 6 : 2) => int destino;   // el synth (si se toca libre) tiene su propia pantalla
+    if (pantalla != destino)
+    {
+        if (pantalla == 2) raizOrgano.detach();
+        if (pantalla == 3) raizZumbido.detach();
+        if (pantalla == 4) { planoTodoOff(); raizViolin.detach(); }
+        destino => pantalla;
+        if (destino == 2) raizOrgano --> GG.scene(); else raizSynth --> GG.scene();
+    }
     red.elegirInstrumento(NOMBRE_INST[instActual]);
+    // Red parte en su segundo 0; si el reloj ya iba pasado de LARGO_WHITE (p. ej. se corrigió con el del anfitrión),
+    // se respeta lo que lleva de más
+    Math.max(0.0, tiempoCancion() - LARGO_WHITE) => float exceso;
     0.0 => desde;
-    now - (CUENTA_SEG / FACTOR_VEL[velocidad.val()])::second => tInicio;   // Red parte en su segundo 0, ahora
+    now - ((CUENTA_SEG + exceso) / factorVel())::second => tInicio;
     1 => reproduciendo;
-    0 => fondo.rate;
-    spork ~ arrancarFondo(generacion);
+    marcarReloj();
 }
 fun float largoSeccion() { return seccionActual == 1 ? LARGO_WHITE : part.largo; }
 fun string nombreSeccion() { return seccionActual == 1 ? "White" : "Red"; }
 
 // ------------------------- TOCAR UN GRUPO ---------------------------
-// Toca las notas del grupo k a su tiempo exacto en la canción. Si se apretó
-// tarde, se salta lo que ya pasó (pero el primer acorde suena igual, al tiro).
+// Toca las notas del grupo k a su tiempo exacto en la canción (el reloj de la canción es el mismo en todos los
+// computadores de la sala): da lo mismo si se apretó un poco antes o después, las notas caen a tiempo y juntas.
+// Si se apretó tarde (2026-12-09, para que nadie tenga que ser experto en el ritmo):
+//   - las notas que en la canción ya terminaron no suenan (salvo el primer acorde si el atraso es chico);
+//   - las que todavía suenan en la canción ENTRAN AHORA con lo que les queda, en su lugar: así una nota larga,
+//     un compás de batería o de guitarra se suman a tiempo aunque se aprieten 1-2 s tarde.
 fun void sonarGrupo(int k, int gen)
 {
     juego.gPrimera[k] => int i0;
     juego.gUltima[k] => int i1;
     i1 - i0 + 1 => int n;
+    tiempoCancion() => float ahora;
     // eventos: encender y apagar, ordenados por tiempo
     float tEv[0]; int notaEv[0]; int prende[0]; float velEv[0];
     for (i0 => int i; i <= i1; i++)
     {
         part.inicio[i] => float a;
-        if (a < tiempoCancion() - 0.12 && a > juego.gIni[k] + 0.01) continue;   // ya pasó
+        a + part.duracion[i] => float fin;
+        if (a < ahora - 0.12)
+        {
+            (a <= juego.gIni[k] + 0.01 && ahora - a <= DESPUES) => int primerAcorde;
+            if (fin > ahora + 0.05) ahora => a;                        // sigue sonando: entra ahora, en su lugar
+            else if (!primerAcorde) continue;                          // ya terminó
+            else { ahora => a; Math.max(fin, ahora + 0.15) => fin; }   // el primer acorde suena igual, cortito
+        }
         tEv << a; notaEv << part.nota[i]; prende << 1; velEv << part.fuerza[i];
-        tEv << a + part.duracion[i]; notaEv << part.nota[i]; prende << 0; velEv << 0;
+        tEv << fin; notaEv << part.nota[i]; prende << 0; velEv << 0;
     }
     // orden por tiempo (los apagados antes que los encendidos si coinciden)
     for (1 => int x; x < tEv.size(); x++)
@@ -511,18 +696,27 @@ fun void sonarGrupo(int k, int gen)
     if (juego.gAncho[k] == 2) 1 => brilloCarril[juego.gCarril[k] + 1];
     for (0 => int e; e < tEv.size(); e++)
     {
-        (tEv[e] - tiempoCancion()) / FACTOR_VEL[velocidad.val()] => float espera;
+        (tEv[e] - tiempoCancion()) / factorVel() => float espera;
         if (espera > 0) espera::second => now;
         if (gen != generacion) return;
-        if (prende[e]) inst.notaOn(notaEv[e], velEv[e]);
+        if (prende[e]) { inst.tiempo(Math.max(tEv[e], tiempoCancion())); inst.notaOn(notaEv[e], velEv[e]); }   // la batería/guitarra original: el trozo de AHORA
         else inst.notaOff(notaEv[e]);
     }
     0 => brilloCarril[juego.gCarril[k]];
     if (juego.gAncho[k] == 2) 0 => brilloCarril[juego.gCarril[k] + 1];
 }
 
+// segundo donde empieza el primer bloque de un carril (para tocar libre la guitarra original)
+fun float primerTiempoCarril(int c)
+{
+    for (0 => int k; k < juego.grupos(); k++) if (juego.gCarril[k] == c) return juego.gIni[k];
+    return 0.0;
+}
+
+0 => int registrarAciertos;          // (pruebas) imprime cada bloque que se toca con el tiempo de la obra
 fun void acertar(int k)
 {
+    if (registrarAciertos) <<< "ACIERTO", NOMBRE_INST_MIN[instActual], "bloque", k, "debía", juego.gIni[k], "t", tiempoCancion(), "obra", obraActual(), "error reloj ms", red.errorReloj * 1000 >>>;
     1 => estado[k];
     aciertos++;
     spork ~ sonarGrupo(k, generacion);
@@ -573,20 +767,54 @@ fun void ventanaCentral(string titulo, float ancho, float alto)
 
 fun void pantallaInicio()
 {
-    ventanaCentral("The World Looks White / The World Looks Red", 440, 400);
-    UI.text("The World Looks White / Red - Heaven Pierce Her");
-    UI.separator(); UI.spacing();
-    UI.inputText("Tu nombre", nombre);
+    ventanaCentral("The World Looks White / The World Looks Red", 440, pidiendoIp ? 400 : 340);
+    UI.separatorText("Practicar");
+    if (UI.button("Tocar solo", @(-1, 44))) { 0 => red.modo; irA(1); }
     UI.spacing();
-    if (UI.button("Tocar solo", @(-1, 48))) { 0 => red.modo; irA(1); }
+    if (UI.button("Escuchar ejemplo", @(-1, 44))) { irA(5); ejemplo.tocar(0.0); }
+    UI.spacing(); UI.spacing();
+    UI.separatorText("Tocar en red");
+    if (UI.button("Crear sala", @(-1, 44))) { 0 => pidiendoIp; red.crearSala("Anfitrión", miIp); irA(1); }
     UI.spacing();
-    UI.separatorText("Tocar en red (misma Wi-Fi)");
-    if (UI.button("Crear sala", @(-1, 40))) { red.crearSala(nombre.val(), miIp); irA(1); }
+    if (!pidiendoIp)
+    {
+        if (UI.button("Unirse a sala", @(-1, 44))) 1 => pidiendoIp;
+    }
+    else
+    {
+        UI.text("IP del anfitrión (sale en su pantalla):");
+        UI.setNextItemWidth(-1);
+        UI.inputText("##iphost", ipHost);
+        if (UI.button("Entrar", @(200, 36))) { 0 => pidiendoIp; red.unirse(nombreLaptop(), miIp, ipHost.val()); irA(1); }
+        UI.sameLine();
+        if (UI.button("Cancelar", @(-1, 36))) 0 => pidiendoIp;
+    }
+    UI.end();
+}
+
+// "Escuchar ejemplo": la obra tocada perfecta con lo que ya está hecho
+fun void pantallaEjemplo()
+{
+    ventanaCentral("Escuchar ejemplo", 520, 430);
+    UI.textWrapped("Así suena la obra tocada perfecta, con lo que ya está hecho en la app:");
+    UI.bulletText("White: caja musical, zumbido y Sol agudo (estos dos entran y salen de a poco).");
+    UI.bulletText("Red: órgano y piano.");
+    UI.textWrapped("Los instrumentos que todavía no están decididos no suenan.");
     UI.spacing();
-    UI.inputText("IP del anfitrión", ipHost);
-    if (UI.button("Unirse a la sala", @(-1, 40))) { red.unirse(nombre.val(), miIp, ipHost.val()); irA(1); }
-    UI.spacing(); UI.separator();
-    UI.textWrapped("Tu IP: " + miIp);
+    ejemplo.tiempo() => float t;
+    (t < LARGO_WHITE) => int enWhite;
+    UI.separatorText(enWhite ? "Sección 1 - The World Looks White" : "Sección 2 - The World Looks Red");
+    (enWhite ? t : t - LARGO_WHITE) => float ts;
+    (enWhite ? LARGO_WHITE : ejemplo.largo - LARGO_WHITE) => float ls;
+    UI.progressBar(Math.max(0.0, Math.min(1.0, ts / Math.max(1.0, ls))), @(-1, 0), reloj(ts) + " / " + reloj(ls));
+    UI.progressBar(Math.max(0.0, Math.min(1.0, t / Math.max(1.0, ejemplo.largo))), @(-1, 0), "obra completa  " + reloj(t) + " / " + reloj(ejemplo.largo));
+    UI.spacing();
+    if (!ejemplo.sonando) { if (UI.button(t > 0 ? "Seguir" : "Escuchar", @(-1, 44))) ejemplo.tocar(t); }
+    else { if (UI.button("Pausa", @(-1, 44))) ejemplo.detener(); }
+    if (UI.button("Desde el comienzo (White)", @(-1, 32))) ejemplo.tocar(0.0);
+    if (UI.button("Saltar a Red", @(-1, 32))) ejemplo.tocar(LARGO_WHITE);
+    UI.spacing();
+    if (UI.button("Volver al inicio", @(-1, 30))) irA(0);
     UI.end();
 }
 
@@ -595,7 +823,86 @@ fun void panelSala()
     if (red.modo == 0) return;
     UI.separatorText(red.modo == 1 ? "Tu sala (eres el anfitrión)" : "Sala");
     UI.textWrapped(red.estado);
+    if (red.modo == 2) UI.textWrapped(red.textoReloj());
     UI.text(red.resumen());
+}
+
+// ---- íconos al elegir instrumento: cómo se toca cada uno ----
+// 0 = con teclado (mini teclado), 1 = con el plano del mouse/trackpad (mini plano cartesiano:
+// izquierda-derecha la intensidad, arriba-abajo la nota), -1 = sin ícono (todavía no está hecho)
+[0, 1, 1, 1] @=> int CONTROL_SECCION1[];           // caja musical, violín (trémolo), zumbido, Synth 1
+[0, 0, 0, 0, 0, 0, 0, 0] @=> int CONTROL_RED[];     // órgano, violín, piano, cello, guitarra, batería, synth (vibrato), bajo
+
+// mini teclado: 7 teclas blancas con sus negras (como un teclado MIDI chico)
+fun void iconoTeclado(vec2 p, float alto)
+{
+    alto * 1.6 => float ancho;
+    ancho / 7.0 => float tb;
+    UI_DrawList.addRectFilled(p, p + @(ancho, alto), @(0.93, 0.93, 0.93, 1.0), 2.0, 0);
+    for (1 => int i; i < 7; i++)
+        UI_DrawList.addLine(p + @(i * tb, 0), p + @(i * tb, alto), @(0.35, 0.35, 0.35, 1.0), 1.0);
+    [1, 2, 4, 5, 6] @=> int NEGRAS[];
+    for (0 => int k; k < NEGRAS.size(); k++)
+    {
+        NEGRAS[k] * tb - tb * 0.32 => float x;
+        UI_DrawList.addRectFilled(p + @(x, 0), p + @(x + tb * 0.64, alto * 0.6), @(0.08, 0.08, 0.08, 1.0));
+    }
+    UI_DrawList.addRect(p, p + @(ancho, alto), @(0.35, 0.35, 0.35, 1.0), 2.0, 0, 1.0);
+}
+
+// mini plano cartesiano: eje vertical (nota) y horizontal (intensidad) con flechas, y un punto
+fun void iconoPlano(vec2 p, float alto)
+{
+    alto * 1.6 => float ancho;
+    @(0.85, 0.85, 0.85, 1.0) => vec4 c;
+    p + @(3, alto - 3) => vec2 o;                       // origen (abajo a la izquierda)
+    UI_DrawList.addRectFilled(p, p + @(ancho, alto), @(0.20, 0.22, 0.27, 1.0), 2.0, 0);
+    UI_DrawList.addLine(o, @(o.x, p.y + 2), c, 1.5);                    // eje de la nota
+    UI_DrawList.addLine(o, @(p.x + ancho - 2, o.y), c, 1.5);            // eje de la intensidad
+    UI_DrawList.addTriangleFilled(@(o.x, p.y + 1), @(o.x + 2.5, p.y + 5), @(o.x - 2.5, p.y + 5), c);
+    UI_DrawList.addTriangleFilled(@(p.x + ancho - 1, o.y), @(p.x + ancho - 5, o.y + 2.5), @(p.x + ancho - 5, o.y - 2.5), c);
+    // líneas de guía hasta el punto
+    p + @(ancho * 0.62, alto * 0.38) => vec2 q;
+    UI_DrawList.addLine(@(o.x, q.y), q, @(0.55, 0.55, 0.55, 1.0), 1.0);
+    UI_DrawList.addLine(@(q.x, o.y), q, @(0.55, 0.55, 0.55, 1.0), 1.0);
+    UI_DrawList.addCircleFilled(q, alto * 0.14, @(0.95, 0.35, 0.35, 1.0), 0);
+}
+
+fun void iconoControl(int tipo, vec2 p, float alto)
+{
+    if (tipo == 0) iconoTeclado(p, alto);
+    else if (tipo == 1) iconoPlano(p, alto);
+}
+fun string ayudaControl(int tipo)
+{
+    if (tipo == 0) return "Se toca con el teclado";
+    if (tipo == 1) return "Se toca con el plano: el mouse o trackpad de izquierda a derecha cambia la intensidad y de arriba a abajo la nota";
+    return "Todavía no está hecho";
+}
+
+// combo de instrumentos con el ícono de cómo se toca, en cada opción y al lado de lo elegido
+fun void comboConIconos(string id, UI_Int sel, string nombres[], int tipos[])
+{
+    UI.getFrameHeight() => float fh;
+    fh - 6 => float alto;                               // alto del ícono
+    alto * 1.6 + 10 => float espacio;                   // ancho que ocupa el ícono al lado
+    UI.setNextItemWidth(UI.getContentRegionAvail().x - espacio);
+    if (UI.beginCombo(id, nombres[sel.val()], 0))
+    {
+        for (0 => int i; i < nombres.size(); i++)
+        {
+            if (UI.selectable(nombres[i] + "##op" + i, i == sel.val(), 0, @(0, fh))) sel.val(i);
+            UI.getItemRectMin() => vec2 mn; UI.getItemRectMax() => vec2 mx;
+            iconoControl(tipos[i], @(mx.x - alto * 1.6 - 4, mn.y + 3), alto);
+            if (i == sel.val()) UI.setItemDefaultFocus();
+        }
+        UI.endCombo();
+    }
+    UI.sameLine();
+    UI.getCursorScreenPos() => vec2 p;
+    UI.dummy(@(alto * 1.6 + 2, fh));
+    iconoControl(tipos[sel.val()], @(p.x + 2, p.y + 3), alto);
+    UI.itemTooltip(ayudaControl(tipos[sel.val()]));
 }
 
 // Sección 1 = The World Looks White (caja musical con las notas de Álvaro, o el zumbido)
@@ -610,24 +917,34 @@ fun void pantallaElegir()
     {
         UI.tableNextColumn();
         UI.separatorText("Sección 1 - The World Looks White");
-        UI.setNextItemWidth(-1);
-        UI.combo("##instrumento1", instSeccion1, NOMBRE_SECCION1);
+        comboConIconos("##instrumento1", instSeccion1, NOMBRE_SECCION1, CONTROL_SECCION1);
         if (instSeccion1.val() == 0) UI.textWrapped("Caja musical (DSoundFont V4, licencia CC0): la melodía de White, 2 veces, después de la intro.");
         if (instSeccion1.val() == 1)
         {
             UI.textWrapped("Violines y violas en trémolo, grabados de verdad (VSCO, licencia CC0). Se toca libre: tecla 1 = G#5, tecla 2 = A#5; el mouse o trackpad de arriba a abajo baja el pitch y de izquierda a derecha sube la intensidad.");
         }
         if (instSeccion1.val() == 2) UI.textWrapped("Zumbido (Menacing Hum): arrastra el mouse o el trackpad hacia arriba para que crezca y hacia abajo para que se apague.");
+        if (instSeccion1.val() == 3) UI.textWrapped("Synth 1: el Sol agudo y bajito de White (órgano sintético hecho en ChucK). Se toca en el plano: tecla 1 = G#5 y tecla 2 = A#5; el mouse o trackpad de arriba a abajo baja las dos hasta G5 y de izquierda a derecha sube la intensidad.");
         UI.tableNextColumn();
         UI.separatorText("Sección 2 - The World Looks Red");
-        UI.setNextItemWidth(-1);
-        UI.combo("##instrumento2", instSeccion2, NOMBRE_INST_RED);
-        if (instSeccion2.val() == 0) UI.textWrapped("Órgano de iglesia (aditivo), con el órgano agudo de 0:42 y 3:33.");
-        if (instSeccion2.val() == 1) UI.textWrapped("Violín principal. En el panel cambias el vibrato y el sonido.");
-        if (instSeccion2.val() == 2) UI.textWrapped("Piano (Steinway, licencia CC0) con el arpa del comienzo.");
-        if (instSeccion2.val() == 3) UI.textWrapped("Cello (sección de cellos de VSCO, licencia CC0) con un eco suave.");
-        if (instSeccion2.val() == 4) UI.textWrapped("Guitarra distorsionada (power chords).");
-        if (instSeccion2.val() == 5) UI.textWrapped("Batería: bombo, caja, platillos y toms.");
+        comboConIconos("##instrumento2", instSeccion2, NOMBRE_INST_RED, CONTROL_RED);
+        if (instSeccion2.val() == 0) UI.textWrapped("Órgano de iglesia (aditivo), con los arpegios de 0:20, 0:42, 3:11 y 3:33.");
+        if (instSeccion2.val() == 1) UI.textWrapped(violinRed.cargado ? "Violín (violín real de VSCO, licencia CC0): la melodía en octavas de 0:42 y 3:33 y el resto de su parte." : "Violín sintetizado (faltan las muestras en muestras/violin_red_solista/). En el panel cambias el vibrato y el sonido.");
+        if (instSeccion2.val() == 2) UI.textWrapped("Piano (Steinway, licencia CC0), con las notas del MIDI que elegiste.");
+        if (instSeccion2.val() == 3) UI.textWrapped("Cello (sección de cellos de VSCO, licencia CC0) con un eco suave. Los pasajes largos se tocan con 2 teclas juntas.");
+        if (instSeccion2.val() == 4) UI.textWrapped(guitarra5150.cargado ? "Guitarra eléctrica real por un amplificador de metal real (Peavey 5150). Los pasajes largos se tocan con 2 teclas juntas." : "Guitarra distorsionada (sintetizada). Faltan las muestras en muestras/guitarra_5150/.");
+        if (instSeccion2.val() == 5)
+        {
+            if (bateriaOrig.cargado)
+            {
+                UI.textWrapped("Batería original de la canción: cada bloque son 2 compases y se toca con 2 teclas juntas.");
+                UI.setNextItemWidth(-1);
+                UI.combo("##modoBateria", modoBateria, NOMBRE_MODO_BATERIA);
+            }
+            else UI.textWrapped("Batería: bombo, caja, platillos y toms (sintetizada; falta muestras/bateria_original/).");
+        }
+        if (instSeccion2.val() == 6) UI.textWrapped("Synth con vibrato (la nota larga del comienzo, suena como un fagot agudo). Entra en 0:00, 1:42 y 4:31: pocas teclas.");
+        if (instSeccion2.val() == 7) UI.textWrapped("Bajo (Finger Bass de DSoundFont, licencia CC0, con una onda grave debajo): constante y grueso. Los pasajes largos se tocan con 2 teclas juntas.");
         UI.endTable();
     }
     UI.spacing(); UI.spacing();
@@ -666,8 +983,15 @@ UI_Float brilloViolin(0.55);
 UI_Float ataqueViolin(0.06);
 UI_Float salaViolin(0.12);
 
+UI_Float volumenViolinRed(1.0);
 fun void panelViolin()
 {
+    if (violinRed.cargado)
+    {
+        UI.setNextItemWidth(-110);
+        if (UI.slider("Volumen", volumenViolinRed, 0.0, 2.0)) violinRed.volumen(NIVEL_VIOLIN_RED * volumenViolinRed.val());
+        return;
+    }
     UI.setNextItemWidth(-110);
     if (UI.slider("Volumen", volumenViolin, 0.0, 1.5)) violin.volumen(volumenViolin.val());
     UI.text("Vibrato");
@@ -731,6 +1055,7 @@ fun void panelPiano()
 UI_Float volumenCello(1.0); UI_Float ecoCello(0.30); UI_Float salaCello(0.08);
 UI_Float volumenGuitarra(1.0); UI_Float distGuitarra(0.42);
 UI_Float volumenBateria(1.0);
+UI_Float volumenBajo(1.0);
 UI_Float volumenMusicbox(1.0); UI_Float salaMusicbox(0.10);
 UI_Float volumenViolinW(1.0); UI_Float salaViolinW(0.10);
 fun void panelSimple()
@@ -738,7 +1063,7 @@ fun void panelSimple()
     if (instActual == 3)
     {
         UI.setNextItemWidth(-110);
-        if (UI.slider("Volumen", volumenCello, 0.0, 1.5)) cello.volumen(volumenCello.val());
+        if (UI.slider("Volumen", volumenCello, 0.0, 1.5)) cello.volumen(NIVEL_CELLO * volumenCello.val());
         UI.setNextItemWidth(-110);
         if (UI.slider("Eco", ecoCello, 0.0, 1.0)) cello.eco(0.25, 0.16, ecoCello.val());
         UI.setNextItemWidth(-110);
@@ -747,14 +1072,31 @@ fun void panelSimple()
     else if (instActual == 4)
     {
         UI.setNextItemWidth(-110);
-        if (UI.slider("Volumen", volumenGuitarra, 0.0, 1.5)) guitarra.volumen(volumenGuitarra.val());
+        if (UI.slider("Volumen", volumenGuitarra, 0.0, 1.5)) { guitarra.volumen(volumenGuitarra.val()); guitarra5150.volumen(NIVEL_GUITARRA * volumenGuitarra.val()); }
         UI.setNextItemWidth(-110);
-        if (UI.slider("Distorsión", distGuitarra, 0.0, 1.0)) guitarra.distorsion(distGuitarra.val());
+        if (!guitarra5150.cargado && UI.slider("Distorsión", distGuitarra, 0.0, 1.0)) guitarra.distorsion(distGuitarra.val());
     }
     else if (instActual == 5)
     {
         UI.setNextItemWidth(-110);
-        if (UI.slider("Volumen", volumenBateria, 0.0, 1.5)) bateria.volumen(volumenBateria.val());
+        if (UI.slider("Volumen", volumenBateria, 0.0, 1.5)) { bateria.volumen(volumenBateria.val()); bateriaOrig.volumen(NIVEL_BATERIA_ORIG * volumenBateria.val()); }
+        if (bateriaOrig.cargado)
+        {
+            UI.setNextItemWidth(-110);
+            if (UI.combo("Qué suena", modoBateria, NOMBRE_MODO_BATERIA)) bateriaOrig.ponerModo(modoBateria.val());
+        }
+    }
+    else if (instActual == 8)
+    {
+        UI.setNextItemWidth(-110);
+        if (UI.slider("Volumen", volumenSynth, 0.0, 1.5)) synthVib.volumen(volumenSynth.val());
+        UI.setNextItemWidth(-110);
+        if (UI.slider("Vibrato", vibratoSynth, 0.0, 100.0)) vibratoSynth.val() => synthVib.vibratoCents;
+    }
+    else if (instActual == 10)
+    {
+        UI.setNextItemWidth(-110);
+        if (UI.slider("Volumen", volumenBajo, 0.0, 2.0)) bajo.volumen(NIVEL_BAJO * volumenBajo.val());
     }
     else if (instActual == 7)
     {
@@ -778,7 +1120,10 @@ fun void pantallaOrgano()
 
     UI.separatorText("Canción (" + (seccionActual == 1 ? "sección 1: White" : "sección 2: Red") + ")");
     if (red.modo == 2)
+    {
         UI.textWrapped(reproduciendo ? "Tocando (manda el anfitrión)" : "Esperando que el anfitrión dé Empezar...");
+        UI.textWrapped(red.textoReloj());
+    }
     else
     {
         if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
@@ -787,21 +1132,10 @@ fun void pantallaOrgano()
     tiempoCancion() => float t;
     UI.progressBar(Math.max(0.0, Math.min(1.0, t / Math.max(1.0, largoSeccion()))), @(-1, 0), reloj(t) + " / " + reloj(largoSeccion()));
     UI.setNextItemWidth(-90);
-    if (UI.combo("Velocidad", velocidad, NOMBRE_VEL) && reproduciendo) { detenerLocal(); }
+    if (red.modo == 0) { if (UI.combo("Velocidad", velocidad, NOMBRE_VEL) && reproduciendo) detenerLocal(); }   // en sala siempre 100 %
     UI.checkbox("Guía: la app aprieta por ti", guia);
     if (red.modo == 0 && nNotas > 0)
         UI.checkbox("Empezar donde entra el " + NOMBRE_INST_MIN[instActual] + " (" + reloj(part.inicio[0]) + ")", desdeOrgano);
-    if (UI.checkbox("Canción original de fondo", conFondo))
-    {
-        if (conFondo.val()) cargarFondo();
-        if (reproduciendo && tiempoCancion() >= desde) sincronizarFondo();
-    }
-    if (fondoCargado == -1) UI.textWrapped("No está la grabación (" + archivoFondo + ") en este computador.");
-    if (conFondo.val() && fondoCargado == 1)
-    {
-        UI.setNextItemWidth(-90);
-        if (UI.slider("Fondo", volumenFondo, 0.0, 1.0)) volumenFondo.val() => volFondo.gain;
-    }
 
     UI.separatorText("Puntaje");
     UI.text("Aciertos: " + aciertos + "    Perdidos: " + perdidos + "    de " + nGrupos);
@@ -842,7 +1176,10 @@ fun void pantallaZumbido()
     abrirPanel("White - Zumbido");
     UI.separatorText("Canción (sección 1: White)");
     if (red.modo == 2)
+    {
         UI.textWrapped(reproduciendo ? "Tocando (manda el anfitrión)" : "Esperando que el anfitrión dé Empezar...");
+        UI.textWrapped(red.textoReloj());
+    }
     else
     {
         if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
@@ -851,17 +1188,6 @@ fun void pantallaZumbido()
     tiempoCancion() => float tz;
     UI.progressBar(Math.max(0.0, Math.min(1.0, tz / LARGO_WHITE)), @(-1, 0), reloj(tz) + " / " + reloj(LARGO_WHITE));
     UI.textWrapped("Al terminar White pasas solo a Red con: " + NOMBRE_INST_RED[instSeccion2.val()] + ".");
-    if (UI.checkbox("Canción original de fondo", conFondo))
-    {
-        if (conFondo.val()) cargarFondo();
-        if (reproduciendo && tiempoCancion() >= desde) sincronizarFondo();
-    }
-    if (fondoCargado == -1) UI.textWrapped("No está la grabación (" + archivoFondo + ") en este computador.");
-    if (conFondo.val() && fondoCargado == 1)
-    {
-        UI.setNextItemWidth(-90);
-        if (UI.slider("Fondo", volumenFondo, 0.0, 1.0)) volumenFondo.val() => volFondo.gain;
-    }
     UI.separatorText("Nota");
     UI.setNextItemWidth(-90);
     if (UI.combo("Nota", notaZumbido, NOMBRES_NOTA)) zumbido.cambiarNota(12 * (octavaZumbido.val() + 1) + notaZumbido.val());
@@ -882,10 +1208,13 @@ fun void pantallaZumbido()
 
 fun void pantallaViolin()
 {
-    abrirPanel("White - Violín (trémolo)");
+    abrirPanel(planoInst == 0 ? "White - Violín (trémolo)" : "White - Synth 1");
     UI.separatorText("Canción (sección 1: White)");
     if (red.modo == 2)
+    {
         UI.textWrapped(reproduciendo ? "Tocando (manda el anfitrión)" : "Esperando que el anfitrión dé Empezar...");
+        UI.textWrapped(red.textoReloj());
+    }
     else
     {
         if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
@@ -894,33 +1223,32 @@ fun void pantallaViolin()
     tiempoCancion() => float tv;
     UI.progressBar(Math.max(0.0, Math.min(1.0, tv / LARGO_WHITE)), @(-1, 0), reloj(tv) + " / " + reloj(LARGO_WHITE));
     UI.textWrapped("Al terminar White pasas solo a Red con: " + NOMBRE_INST_RED[instSeccion2.val()] + ".");
-    if (UI.checkbox("Canción original de fondo", conFondo))
-    {
-        if (conFondo.val()) cargarFondo();
-        if (reproduciendo && tiempoCancion() >= desde) sincronizarFondo();
-    }
-    if (fondoCargado == -1) UI.textWrapped("No está la grabación (" + archivoFondo + ") en este computador.");
-    if (conFondo.val() && fondoCargado == 1)
-    {
-        UI.setNextItemWidth(-90);
-        if (UI.slider("Fondo", volumenFondo, 0.0, 1.0)) volumenFondo.val() => volFondo.gain;
-    }
     UI.separatorText("Cómo tocar");
-    UI.textWrapped("Tecla 1 = G#5 y tecla 2 = A#5: suenan mientras las mantienes.");
-    UI.textWrapped("Mueve el mouse o el trackpad en la zona izquierda: de arriba hacia abajo baja el pitch (abajo del todo llegan a G5); de izquierda a derecha sube la intensidad (a la izquierda no suena).");
+    UI.textWrapped(textoTeclasPlano("\n") + "\nSuenan mientras las mantienes.");
+    UI.textWrapped("Mueve el mouse o el trackpad dentro del marco: arriba suena la nota de la tecla y hacia abajo baja el pitch, hasta la nota de la flecha; de izquierda a derecha sube la intensidad (a la izquierda no suena).");
     UI.separatorText("Ahora");
-    UI.text(tocandoViolinW >= 0 ? "Suena: " + NOMBRE_NOTA_VIOLIN_W[tocandoViolinW] : "Suena: nada");
-    UI.progressBar(pitchFracViolinW, @(-1, 0), "pitch -" + Std.ftoa(pitchFracViolinW * (tocandoViolinW >= 0 ? -RANGO_VIOLIN_W[tocandoViolinW] : 1.0), 2) + " semitonos");
+    UI.text(tocandoViolinW >= 0 ? "Suena: " + NOMBRES_P[tocandoViolinW] : "Suena: nada");
+    UI.progressBar(pitchFracViolinW, @(-1, 0), "pitch -" + Std.ftoa(pitchFracViolinW * (tocandoViolinW >= 0 ? -RANGOS_P[tocandoViolinW] : 1.0), 2) + " semitonos");
     UI.progressBar(intensidadViolinW, @(-1, 0), "intensidad " + ((intensidadViolinW * 100) $ int) + " %");
     UI.separatorText("Instrumento");
-    UI.setNextItemWidth(-90);
-    if (UI.slider("Volumen", volumenViolinW, 0.0, 1.5)) violinWhite.volumen(volumenViolinW.val());
-    UI.setNextItemWidth(-90);
-    if (UI.slider("Sala", salaViolinW, 0.0, 0.5)) violinWhite.cantidadSala(salaViolinW.val());
+    if (planoInst == 0)
+    {
+        UI.setNextItemWidth(-90);
+        if (UI.slider("Volumen", volumenViolinW, 0.0, 1.5)) violinWhite.volumen(volumenViolinW.val());
+        UI.setNextItemWidth(-90);
+        if (UI.slider("Sala", salaViolinW, 0.0, 0.5)) violinWhite.cantidadSala(salaViolinW.val());
+    }
+    else
+    {
+        UI.setNextItemWidth(-90);
+        if (UI.slider("Volumen", volumenSynth1, 0.0, 10.0)) orgSint.volumen(volumenSynth1.val());
+        UI.setNextItemWidth(-90);
+        if (UI.slider("Chorus", desafineSynth1, 0.0, 2.0)) desafineSynth1.val() => orgSint.desafine;
+    }
     panelSala();
     UI.spacing();
     if (red.modo == 0 && UI.button("Saltar a Red (" + NOMBRE_INST_RED[instSeccion2.val()] + ")", @(-1, 34)))
-    { if (reproduciendo) pasarARed(); else { violinWhite.todoOff(); irSeccion2(); } }
+    { if (reproduciendo) pasarARed(); else { planoTodoOff(); irSeccion2(); } }
     if (UI.button("Cambiar instrumento", @(-1, 34))) irA(1);
     UI.end();
 }
@@ -928,57 +1256,181 @@ fun void pantallaViolin()
 // teclas 1/2 y mouse del violín de White
 fun void actualizarViolin()
 {
-    for (0 => int k; k < TECLA_VIOLIN_W.size(); k++)
+    for (0 => int k; k < TECLAS_P.size(); k++)
     {
-        GWindow.key(TECLA_VIOLIN_W[k]) => int apretada;
+        GWindow.key(TECLAS_P[k]) => int apretada;
         if (apretada && !teclaViolinAntes[k])
         {
-            if (tocandoViolinW >= 0) violinWhite.notaOff(NOTA_VIOLIN_W[tocandoViolinW]);
-            k => tocandoViolinW;
-            violinWhite.bend(RANGO_VIOLIN_W[k] * pitchFracViolinW);
-            violinWhite.notaOn(NOTA_VIOLIN_W[k], 0.8);
+            if (tocandoViolinW >= 0) planoOff(NOTAS_P[tocandoViolinW]);
+            k => tocandoViolinW; k => ultimaTeclaViolinW;
+            planoBend(RANGOS_P[k] * pitchFracViolinW);
+            planoOn(NOTAS_P[k]);
         }
         if (!apretada && teclaViolinAntes[k] && tocandoViolinW == k)
         {
-            violinWhite.notaOff(NOTA_VIOLIN_W[k]);
+            planoOff(NOTAS_P[k]);
             -1 => tocandoViolinW;
         }
         apretada => teclaViolinAntes[k];
     }
 
-    // mouse / trackpad sobre la zona izquierda: x = intensidad, y = pitch
+    // mouse / trackpad sobre la zona izquierda: x = intensidad, y = pitch, medidos dentro del marco
+    // (fuera del marco se queda en el borde más cercano)
     UI.getMousePos() => vec2 m;
     anchoVentana - anchoPanel => float zonaW;
+    10.0 / altoVentana => float k;
+    zonaW * k => float anchoZ;
+    -anchoZ / 2 + PLANO_MARGEN_X => float pIzq;
+    anchoZ / 2 - PLANO_MARGEN_X => float pDer;
     if (m.x >= 0 && m.x <= zonaW && m.y >= 0 && m.y <= altoVentana && !arrastrandoBorde && zonaW > 10)
     {
-        Math.max(0.0, Math.min(1.0, m.x / zonaW)) => intensidadViolinW;
-        Math.max(0.0, Math.min(1.0, m.y / altoVentana)) => pitchFracViolinW;
+        (m.x / zonaW - 0.5) * anchoZ => float sx;               // posición del mouse en la escena
+        (0.5 - m.y / altoVentana) * 10.0 => float sy;
+        Math.max(0.0, Math.min(1.0, (sx - pIzq) / (pDer - pIzq))) => intensidadViolinW;
+        Math.max(0.0, Math.min(1.0, (NOTA_ARRIBA_Y - sy) / (NOTA_ARRIBA_Y - NOTA_ABAJO_Y))) => pitchFracViolinW;
     }
-    violinWhite.intensidad(intensidadViolinW);
-    if (tocandoViolinW >= 0) violinWhite.bend(RANGO_VIOLIN_W[tocandoViolinW] * pitchFracViolinW);
+    planoIntensidad(intensidadViolinW);
+    if (tocandoViolinW >= 0) planoBend(RANGOS_P[tocandoViolinW] * pitchFracViolinW);
 
-    // dibujo: un punto donde está el mouse y el estado arriba
-    10.0 / altoVentana => float k;
-    puntoViolin.pos(@((intensidadViolinW - 0.5) * zonaW * k, (0.5 - pitchFracViolinW) * 10.0, 0.2));
+    // dibujo: el marco, un punto donde está el mouse y el estado arriba
+    PLANO_ARRIBA - PLANO_ABAJO => float altoP;
+    NOTA_ARRIBA_Y - NOTA_ABAJO_Y => float altoN;                // alto entre la nota de arriba y la de abajo
+    pDer - pIzq => float anchoP;
+    (PLANO_ARRIBA + PLANO_ABAJO) / 2 => float yMedio;
+    0.07 => float gB;                                           // grosor del marco
+    planoFondo.sca(@(anchoP, altoP, 1)); planoFondo.pos(@(0, yMedio, 0.0));
+    planoBorde[0].sca(@(anchoP + gB, gB, 1)); planoBorde[0].pos(@(0, PLANO_ARRIBA, 0.15));
+    planoBorde[1].sca(@(anchoP + gB, gB, 1)); planoBorde[1].pos(@(0, PLANO_ABAJO, 0.15));
+    planoBorde[2].sca(@(gB, altoP, 1)); planoBorde[2].pos(@(pIzq, yMedio, 0.15));
+    planoBorde[3].sca(@(gB, altoP, 1)); planoBorde[3].pos(@(pDer, yMedio, 0.15));
+    puntoViolin.pos(@(pIzq + intensidadViolinW * anchoP, NOTA_ARRIBA_Y - pitchFracViolinW * altoN, 0.2));
     puntoViolinMat.color(tocandoViolinW >= 0 ? @(1.0, 0.55, 0.3) : @(0.5, 0.5, 0.6));
+
+    // guías: notas del rango de la tecla (la que suena, o la última que se tocó)
+    ultimaTeclaViolinW => int tg;
+    Math.fabs(RANGOS_P[tg]) => float rango;
+    (rango + 0.5) $ int => int pasos;
+    NOTAS_P[tg] + RANGOS_P[tg] * pitchFracViolinW => float notaAhora;
+    Math.round(notaAhora) $ int => int cercana;
+    for (0 => int i; i < MAX_GUIAS_VIOLIN_W; i++)
+    {
+        if (i <= pasos && rango > 0)
+        {
+            (i $ float) / rango => float f;                      // fracción vertical de esa nota
+            NOTA_ARRIBA_Y - f * altoN => float y;
+            NOTAS_P[tg] - i => int n;
+            (n == cercana && tocandoViolinW >= 0) => int activa;
+            guiaNotaW[i].sca(@(anchoP, activa ? 0.05 : 0.025, 1));
+            guiaNotaW[i].pos(@(0, y, 0.12));
+            guiaNotaWMat[i].color(activa ? @(1.0, 0.55, 0.3) : @(0.55, 0.55, 0.68));
+            guiaNotaWTxt[i].text(nombreFL(n));
+            guiaNotaWTxt[i].color(activa ? @(1.0, 0.65, 0.4) : @(0.75, 0.75, 0.85));
+            guiaNotaWTxt[i].pos(@(pIzq - 0.45, y, 0.3));             // el nombre, a la izquierda del marco
+            // umbral entre esta nota y la siguiente (más abajo)
+            if (i < pasos)
+            {
+                umbralW[i].sca(@(anchoP, 0.012, 1));
+                umbralW[i].pos(@(0, NOTA_ARRIBA_Y - (i + 0.5) / rango * altoN, 0.1));
+            }
+            else umbralW[i].sca(@(0, 0, 0));
+        }
+        else
+        {
+            guiaNotaW[i].sca(@(0, 0, 0)); umbralW[i].sca(@(0, 0, 0)); guiaNotaWTxt[i].text("");
+        }
+    }
+
     if (tocandoViolinW >= 0)
-        textoViolin.text(NOMBRE_NOTA_VIOLIN_W[tocandoViolinW] + "   pitch -" + Std.ftoa(-RANGO_VIOLIN_W[tocandoViolinW] * pitchFracViolinW, 1)
-                         + "   intensidad " + ((intensidadViolinW * 100) $ int) + " %");
-    else textoViolin.text("Aprieta 1 (G#5) o 2 (A#5)");
+    {
+        Math.round((notaAhora - cercana) * 100) $ int => int cents;
+        textoViolin.text("suena " + nombreFL(cercana) + (cents == 0 ? "" : (cents > 0 ? "  +" : "  ") + cents + " cents")
+                         + "   (tecla " + NOMBRES_P[tocandoViolinW] + ")   intensidad " + ((intensidadViolinW * 100) $ int) + " %");
+    }
+    else
+    {
+        "Aprieta" => string s;
+        for (0 => int k; k < TECLAS_P.size(); k++)
+            (k == 0 ? " " : " o ") + (TECLAS_P[k] - 48) + " (" + NOMBRES_P[k] + ")" +=> s;
+        textoViolin.text(s);
+    }
+}
+
+fun void pantallaSynth()
+{
+    abrirPanel("Red - Synth (vibrato)");
+    UI.separatorText("Canción (sección 2: Red)");
+    if (red.modo == 2)
+    {
+        UI.textWrapped(reproduciendo ? "Tocando (manda el anfitrión)" : "Esperando que el anfitrión dé Empezar...");
+        UI.textWrapped(red.textoReloj());
+    }
+    else
+    {
+        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
+        else { if (UI.button("Detener", @(-1, 40))) { if (red.modo == 1) red.darDetener(); else detenerLocal(); } }
+    }
+    tiempoCancion() => float tv;
+    partOrgano.largo => float largoRed;
+    UI.progressBar(Math.max(0.0, Math.min(1.0, tv / largoRed)), @(-1, 0), reloj(tv) + " / " + reloj(largoRed));
+    UI.textWrapped("Entra en 0:00-0:14, 1:44-2:07 y 4:31-4:57.");
+    UI.separatorText("Cómo tocar");
+    UI.textWrapped("Tecla 1 = B4, tecla 2 = C5, tecla 3 = D5: suenan mientras las mantienes. El vibrato ya viene incluido.");
+    UI.separatorText("Ahora");
+    UI.text(tocandoSynth >= 0 ? "Suena: " + NOMBRE_NOTA_SYNTH[tocandoSynth] : "Suena: nada");
+    UI.separatorText("Instrumento");
+    UI.setNextItemWidth(-90);
+    if (UI.slider("Volumen", volumenSynth, 0.0, 1.5)) synthVib.volumen(volumenSynth.val());
+    UI.setNextItemWidth(-90);
+    if (UI.slider("Vibrato", vibratoSynth, 0.0, 100.0)) vibratoSynth.val() => synthVib.vibratoCents;
+    UI.setNextItemWidth(-90);
+    if (UI.slider("Sala", salaSynth, 0.0, 0.5)) synthVib.cantidadSala(salaSynth.val());
+    panelSala();
+    UI.spacing();
+    if (UI.button("Cambiar instrumento", @(-1, 34))) irA(1);
+    UI.end();
+}
+
+// teclas 1/2/3 del synth de Red
+fun void actualizarSynth()
+{
+    for (0 => int k; k < TECLA_SYNTH.size(); k++)
+    {
+        GWindow.key(TECLA_SYNTH[k]) => int apretada;
+        if (apretada && !teclaSynthAntes[k])
+        {
+            if (tocandoSynth >= 0) synthVib.notaOff(NOTA_SYNTH[tocandoSynth]);
+            k => tocandoSynth;
+            synthVib.notaOn(NOTA_SYNTH[k], 0.85);
+        }
+        if (!apretada && teclaSynthAntes[k] && tocandoSynth == k)
+        {
+            synthVib.notaOff(NOTA_SYNTH[k]);
+            -1 => tocandoSynth;
+        }
+        apretada => teclaSynthAntes[k];
+    }
+    if (tocandoSynth >= 0) textoSynth.text(NOMBRE_NOTA_SYNTH[tocandoSynth]);
+    else textoSynth.text("Aprieta 1 (B4), 2 (C5) o 3 (D5)");
 }
 
 // ------------------------- CUADRO A CUADRO --------------------------
 // grupo en espera más cercano que se toca con el carril c en el tiempo t (-1 si no hay)
+// hasta cuándo se puede apretar el bloque k: DESPUES, o más si el bloque es largo (se suma a tiempo, ver sonarGrupo)
+fun float tarde(int k) { return Math.max(DESPUES, Math.min(TARDE_MAX, 0.5 * (juego.gFin[k] - juego.gIni[k]))); }
+
 fun int grupoPara(int c, float t)
 {
+    // de los bloques de esa tecla que se pueden apretar ahora, el más cercano al momento justo
+    -1 => int mejor; 999.0 => float dMejor;
     for (0 => int k; k < nGrupos; k++)
     {
-        if (juego.gIni[k] > t + ANTES) return -1;      // están ordenados por tiempo
-        if (estado[k] != 0 || t > juego.gIni[k] + DESPUES) continue;
+        if (juego.gIni[k] > t + ANTES) break;           // están ordenados por tiempo
+        if (estado[k] != 0 || t > juego.gIni[k] + tarde(k)) continue;
         juego.gCarril[k] => int c0;
-        if (c == c0 || (juego.gAncho[k] == 2 && c == c0 + 1)) return k;
+        if (c == c0 || (juego.gAncho[k] == 2 && c == c0 + 1))
+            if (Math.fabs(t - juego.gIni[k]) < dMejor) { Math.fabs(t - juego.gIni[k]) => dMejor; k => mejor; }
     }
-    return -1;
+    return mejor;
 }
 
 fun void actualizarOrgano()
@@ -1010,6 +1462,7 @@ fun void actualizarOrgano()
             {
                 // tocar libre, para probar cómo suena cada carril
                 juego.notaCarril[c] => sonandoCarril[c];
+                inst.tiempo(primerTiempoCarril(c));          // la guitarra original toca el primer trozo de esa tecla
                 inst.notaOn(sonandoCarril[c], 0.8);
             }
         }
@@ -1053,8 +1506,8 @@ fun void actualizarOrgano()
     {
         juego.gIni[k] => float a;
         // guía: la app aprieta sola
-        if (reproduciendo && guia.val() && estado[k] == 0 && t >= a) acertar(k);
-        if (reproduciendo && estado[k] == 0 && t > a + DESPUES) { 2 => estado[k]; perdidos++; }
+        if (reproduciendo && guia.val() && estado[k] == 0 && t >= a && t <= a + tarde(k)) acertar(k);
+        if (reproduciendo && estado[k] == 0 && t > a + tarde(k)) { 2 => estado[k]; perdidos++; }
 
         LINEA_Y + (a - t) * vel => float yCabeza;
         LINEA_Y + (juego.gUltimo[k] - t) * vel => float yCola;
@@ -1083,7 +1536,7 @@ fun void actualizarOrgano()
         }
         else cabeza[k].sca(@(0, 0, 1));
         // colores
-        if (estado[k] == 2) { cabezaMat[k].color(@(0.3, 0.3, 0.32)); colaMat[k].color(@(0.2, 0.2, 0.22)); }
+        if (estado[k] >= 2) { cabezaMat[k].color(@(0.3, 0.3, 0.32)); colaMat[k].color(@(0.2, 0.2, 0.22)); }
         else if (estado[k] == 1) colaMat[k].color(colorCarril(c, 1.2));
         else { cabezaMat[k].color(colorCarril(c, 1.0)); colaMat[k].color(colorCarril(c, 0.5)); }
         // texto del combo
@@ -1118,6 +1571,132 @@ fun void actualizarZumbido()
     textoZumbido.text(NOMBRES_NOTA[notaZumbido.val()] + (octavaZumbido.val() + 1) + "   intensidad " + ((v * 100) $ int) + " %");
 }
 
+// ------------------------- BOTÓN SALIR ------------------------------
+// Arriba a la derecha (de la zona de juego cuando hay panel), en todas las pantallas.
+// Pide confirmación para no cerrar la app por accidente en medio de la obra.
+// (En Mac también sirve el botón rojo de la ventana; GWindow.close() cierra ChucK entero.)
+0 => int confirmarSalir;
+fun void botonSalir()
+{
+    // solo las pantallas de tocar (2, 3, 4 y 6) tienen el panel a la derecha; inicio, elegir y ejemplo no
+    (pantalla == 2 || pantalla == 3 || pantalla == 4 || pantalla == 6) => int hayPanel;
+    (hayPanel ? anchoVentana - anchoPanel : anchoVentana) => float derecha;
+    UI.setNextWindowPosEx(@(derecha - 10, 10), UI_Cond.Always, @(1, 0));
+    UI.begin("##salir", null, UI_WindowFlags.NoTitleBar | UI_WindowFlags.NoResize | UI_WindowFlags.NoMove
+             | UI_WindowFlags.NoCollapse | UI_WindowFlags.NoScrollbar | UI_WindowFlags.AlwaysAutoResize
+             | UI_WindowFlags.NoSavedSettings);
+    if (!confirmarSalir)
+    {
+        if (UI.button("Salir")) 1 => confirmarSalir;
+    }
+    else
+    {
+        UI.text("¿Cerrar la app?");
+        UI.sameLine();
+        if (UI.button("Sí, salir")) GWindow.close();
+        UI.sameLine();
+        if (UI.button("No")) 0 => confirmarSalir;
+    }
+    UI.end();
+}
+
+// PRUEBA TEMPORAL (depuración): recorre piano de Red -> elegir -> caja de White y muestra el estado
+fun void estadoPrueba(string cuando)
+{
+    <<< "PRUEBA", cuando, "pantalla", pantalla, "seccion", seccionActual, "inst", instActual, "carriles", juego.nCarriles,
+        "grupos", nGrupos, "camX", camX, "anchoIzq", anchoIzq, "armado", anchoIzqArmado, "raizOrgano en escena", (raizOrgano.parent() != null),
+        "tecla0", teclaPlano[0].sca(), teclaPlano[0].pos(), "texto", textoCentro.text() >>>;
+}
+fun void pruebaNavegar()
+{
+    60::ms => now; estadoPrueba("inicio");
+    2 => instSeccion2.val; irSeccion2(); 30::ms => now; estadoPrueba("piano");
+    empezarLocal(); 3::second => now; estadoPrueba("piano tocando");
+    irA(1); 30::ms => now; estadoPrueba("elegir");
+    0 => instSeccion1.val; irSeccion1(); 60::ms => now; estadoPrueba("caja");
+    empezarLocal(); 12::second => now; estadoPrueba("caja tocando");
+}
+if (me.args() > 1 && me.arg(1) == "prueba_nav") spork ~ pruebaNavegar();
+// prueba de todos los instrumentos (chuck app.ck:IP:prueba_todo): cada uno de Red y White con la guía (la app aprieta),
+// graba pruebas/app_todo_N.wav y además aprieta un bloque 1 s tarde para revisar que entra a tiempo. Al final cierra.
+fun void pruebaTodo()
+{
+    100::ms => now;
+    1 => guia.val; 1 => desdeOrgano.val;
+    for (0 => int i; i < NOMBRE_INST_RED.size(); i++)
+    {
+        i => instSeccion2.val; irSeccion2(); 50::ms => now;
+        dac => WvOut2 w => blackhole; me.dir() + "pruebas/app_todo_" + i + ".wav" => w.wavFilename;
+        empezarLocal(); 10::second => now;
+        <<< "PRUEBA_TODO", NOMBRE_INST_RED[i], "notas", nNotas, "presiones", nGrupos, "aciertos", aciertos, "t", tiempoCancion() >>>;
+        detenerLocal(); 300::ms => now; w.closeFile(); dac =< w;
+    }
+    // apretar tarde: batería, bloque de 0:42 apretado 1 s tarde (la guía apagada)
+    0 => guia.val; 5 => instSeccion2.val; irSeccion2(); 50::ms => now;
+    dac => WvOut2 w2 => blackhole; me.dir() + "pruebas/app_todo_tarde.wav" => w2.wavFilename;
+    0 => desdeOrgano.val; empezarLocal(); now - ((CUENTA_SEG + 40.0) * second) => tInicio;   // canción en el segundo 37
+    -1 => int kk; for (0 => int k; k < nGrupos; k++) if (juego.gIni[k] > 40.0) { k => kk; break; }
+    <<< "PRUEBA_TARDE bloque", kk, "debía en", juego.gIni[kk], "ventana tarde", tarde(kk) >>>;
+    while (tiempoCancion() < juego.gIni[kk] + 1.0) 5::ms => now;
+    grupoPara(juego.gCarril[kk], tiempoCancion()) => int g; <<< "PRUEBA_TARDE apreté en", tiempoCancion(), "-> bloque", g >>>;
+    if (g >= 0) acertar(g);
+    4::second => now; detenerLocal(); 300::ms => now; w2.closeFile();
+    <<< "PRUEBA_TODO fin" >>>;
+    GWindow.close();
+}
+if (me.args() > 1 && me.arg(1) == "prueba_todo") spork ~ pruebaTodo();
+// pantalla de elegir con cada opción (para revisar que se dibuja sin errores): chuck app.ck:IP:prueba_elegir
+fun void pruebaElegir()
+{
+    200::ms => now; irA(1);
+    for (0 => int i; i < NOMBRE_SECCION1.size(); i++) { i => instSeccion1.val; 150::ms => now; }
+    for (0 => int i; i < NOMBRE_INST_RED.size(); i++) { i => instSeccion2.val; 150::ms => now; }
+    <<< "PRUEBA_ELEGIR ok", NOMBRE_SECCION1.size(), NOMBRE_INST_RED.size(), CONTROL_SECCION1.size(), CONTROL_RED.size() >>>;
+    // y la pantalla de tocar de cada instrumento de Red, un momento
+    for (0 => int i; i < NOMBRE_INST_RED.size(); i++) { i => instSeccion2.val; irSeccion2(); 300::ms => now; irA(1); }
+    for (0 => int i; i < NOMBRE_SECCION1.size(); i++) { i => instSeccion1.val; irSeccion1(); 300::ms => now; irA(1); }
+    <<< "PRUEBA_ELEGIR fin" >>>;
+    GWindow.close();
+}
+if (me.args() > 1 && me.arg(1) == "prueba_elegir") spork ~ pruebaElegir();
+// prueba de la sala con dos copias de la app en este computador (127.0.0.1):
+//   chuck app.ck:127.0.0.1:prueba_sala_host   y   chuck app.ck:127.0.0.1:prueba_sala_inv
+// El anfitrión toca caja (White) y batería (Red); el invitado caja y bajo, los dos con la guía. El anfitrión empieza,
+// a los 4 s salta al segundo 150 de la obra (el invitado lo tiene que seguir solo) y los dos pasan a Red en el 155.
+fun void pruebaSala(int anfitrion)
+{
+    200::ms => now;
+    1 => guia.val; 1 => registrarAciertos;
+    0 => instSeccion1.val;
+    if (anfitrion) { 5 => instSeccion2.val; red.crearSala("Anfitrión", "127.0.0.1"); }
+    else { 7 => instSeccion2.val; red.unirse("Laptop 1", "127.0.0.1", "127.0.0.1"); }
+    irSeccion1(); 100::ms => now;
+    if (anfitrion)
+    {
+        while (red.ips.size() < 2) 100::ms => now;
+        2::second => now;
+        red.darEmpezar();
+        while (!reproduciendo) 10::ms => now;
+        4::second => now;
+        <<< "SALA anfitrión: salto al segundo 150 de la obra" >>>;
+        ponerObra(150.0);
+    }
+    else while (!reproduciendo) 10::ms => now;
+    now => time t0;
+    while ((now - t0) / second < 32)
+    {
+        <<< "SALA", anfitrion ? "anfitrión" : "invitado", "obra", obraActual(), "sección", seccionActual, "inst", NOMBRE_INST_MIN[instActual],
+            "aciertos", aciertos, "error reloj ms", red.errorReloj * 1000, "ida+vuelta ms", red.latencia * 1000 >>>;
+        2::second => now;
+    }
+    if (anfitrion) { red.darDetener(); 1::second => now; }
+    else 3::second => now;
+    <<< "SALA fin", reproduciendo >>>;
+    GWindow.close();
+}
+if (me.args() > 1 && me.arg(1) == "prueba_sala_host") spork ~ pruebaSala(1);
+if (me.args() > 1 && me.arg(1) == "prueba_sala_inv") spork ~ pruebaSala(0);
+
 // ------------------------- BUCLE PRINCIPAL --------------------------
 while (true)
 {
@@ -1128,5 +1707,8 @@ while (true)
     else if (pantalla == 2) { pantallaOrgano(); actualizarOrgano(); }
     else if (pantalla == 3) { pantallaZumbido(); actualizarZumbido(); }
     else if (pantalla == 4) { pantallaViolin(); actualizarViolin(); }
+    else if (pantalla == 5) pantallaEjemplo();
+    else if (pantalla == 6) { pantallaSynth(); actualizarSynth(); }
     if (reproduciendo && seccionActual == 1 && pantalla >= 2 && tiempoCancion() >= LARGO_WHITE) pasarARed();
+    botonSalir();
 }

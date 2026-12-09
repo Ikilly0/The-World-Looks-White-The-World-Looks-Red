@@ -16,10 +16,10 @@ Todos en la misma Wi-Fi pueden entrar a una sala y partir juntos.
 
 ## Usar
 
-1. **Inicio:** escribe tu nombre y elige:
-   - **Tocar solo**, para practicar.
-   - **Crear sala**, si eres quien dirige: los demás se unen con la IP que aparece abajo.
-   - **Unirse a la sala**, escribiendo la IP del anfitrión.
+1. **Inicio:**
+   - *Practicar:* **Tocar solo**, o **Escuchar ejemplo** (la obra completa tocada perfecta con lo que ya está hecho en la app).
+   - *Tocar en red* (todos en la misma Wi-Fi): **Crear sala**, si eres quien dirige (tu IP aparece en tu pantalla),
+     o **Unirse a sala**, escribiendo la IP del anfitrión.
 2. **Elige tu instrumento** para cada sección y aprieta **Tocar**. La obra se toca de corrido: al terminar White
    la app pasa sola a Red (en una sala, todos en el mismo segundo).
    - **Sección 1 (White):**
@@ -31,8 +31,12 @@ Todos en la misma Wi-Fi pueden entrar a una sala y partir juntos.
      pero tú tocas una versión simplificada (un acorde o una frase rápida es una sola tecla).
      Teclas: la fila de números (`` ` `` `1` … `=`); con *2 filas* se suma `Q` … `]`.
      *Guía* hace que la app toque por ti, para practicar. *Velocidad* baja el tempo.
+     - **Synth (vibrato):** la nota larga del comienzo de Red. Se toca libre: tecla `1` = B4, `2` = C5, `3` = D5
+       (nombres de FL), mientras las mantienes. Entra en 0:00, 1:44 y 4:31.
 3. **Empezar:** en una sala, solo el anfitrión da *Empezar* y todos parten a la vez, con cuenta regresiva.
    Tocando solo puedes usar *Empezar directo en Red* o *Saltar a Red*.
+
+Para cerrar la app: botón **Salir**, arriba a la derecha.
 
 Si no se encuentran en la red: la primera vez Windows pregunta por el Firewall, acepta *Permitir acceso*
 (redes privadas). Algunas redes de universidad no dejan que los computadores se hablen: usen el hotspot
@@ -55,4 +59,4 @@ de un celular. Puertos: UDP 47900 (anfitrión) y 47901 (invitados).
 - Cello, violines y violas en trémolo: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE).
 - Caja musical: DSoundFont V4 (dominio público).
 
-Los demás sonidos (órgano, violín de Red, guitarra, batería, zumbido) son síntesis propia en ChucK.
+Los demás sonidos (órgano, violín de Red, guitarra, batería, synth con vibrato, zumbido) son síntesis propia en ChucK.

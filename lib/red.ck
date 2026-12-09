@@ -3,6 +3,11 @@
 //   - El anfitrión "crea la sala": escucha en el puerto 47900.
 //   - Los invitados se "unen" escribiendo la IP del anfitrión.
 //   - El anfitrión ve quién toca qué y da "Empezar": todos parten juntos.
+//   - RELOJ COMÚN (2026-12-09): todos tocan contra el reloj de la obra del anfitrión (segundos desde que empieza
+//     White, sigue en Red). Cada invitado le pregunta la hora 4 veces por segundo (ping/pong), mide cuánto tarda
+//     el viaje por la Wi-Fi y corrige su reloj de a poco: así las notas de todos caen al mismo tiempo aunque cada
+//     uno apriete un poco antes o después (la app toca cada bloque en su segundo exacto de la obra).
+//     Si a un invitado no le llegó "empezar" o "detener" (la Wi-Fi pierde mensajes), lo arregla solo.
 // =====================================================================
 public class Red
 {
@@ -26,6 +31,27 @@ public class Red
     Event detener;
     1.0 => float retardo;
 
+    // ---- reloj común de la obra ----
+    // La app marca el reloj con `ancla`: tiempo de la obra = (now - ancla) / second (solo vale si corriendo = 1).
+    time ancla;
+    0 => int corriendo;
+    0.25 => float CADA;          // s entre preguntas de la hora
+    0.25 => float SALTO;         // si el error es mayor que esto (s), se corrige de una vez; si no, de a poco
+    0.015 => float PASO_MAX;     // corrección máxima por pregunta (s): no se nota al oído
+    Event ajustar;               // la app debe aplicar `correccion` (s que hay que sumarle a su reloj)
+    0.0 => float correccion;
+    Event unirseEnCurso;         // el anfitrión ya está tocando y este invitado no: partir en `obraAnfitrion`
+    0.0 => float obraAnfitrion;
+    -1.0 => float latencia;      // ida y vuelta más corta reciente (s); -1 = todavía no se sabe
+    0.0 => float errorReloj;     // último error medido (s)
+    time tRef;                   // los tiempos que viajan por OSC son relativos a esto (los float de OSC tienen poca precisión)
+    0 => int idPing;
+    float rtts[8]; float errs[8]; 0 => int nMed;
+    0 => int vecesCorre;           // respuestas seguidas con el anfitrión tocando y aquí no
+    0 => int vecesParado;          // ... con el anfitrión detenido y aquí tocando
+    // (se piden varias seguidas: una respuesta vieja que llega justo al empezar o detener no debe confundir)
+    fun float obra() { return (now - ancla) / second; }
+
     OscIn entrada;
     OscMsg msg;
 
@@ -39,6 +65,7 @@ public class Red
         entrada.addAddress("/sala/unirse, s s s");
         entrada.addAddress("/sala/instrumento, s s");
         entrada.addAddress("/sala/salir, s");
+        entrada.addAddress("/sala/ping, s i f");
         1 => conectado;
         "Sala creada. Los demás se unen con la IP " + ip => estado;
         spork ~ escucharAnfitrion();
@@ -51,9 +78,12 @@ public class Red
         entrada.addAddress("/sala/lista, s");
         entrada.addAddress("/sala/empezar, f");
         entrada.addAddress("/sala/detener, i");
+        entrada.addAddress("/sala/pong, i f f i");
+        now => tRef;
         "Conectando con " + ipHost + "..." => estado;
         spork ~ escucharInvitado();
         spork ~ saludar();
+        spork ~ preguntarHora();
     }
 
     // el invitado insiste hasta que el anfitrión responde con la lista
@@ -122,6 +152,75 @@ public class Red
         }
     }
 
+    // ---- reloj común (invitado) ----
+    fun void preguntarHora()
+    {
+        while (modo == 2)
+        {
+            if (conectado)
+            {
+                OscOut o;
+                o.dest(ipAnfitrion, PUERTO_ANFITRION);
+                idPing++;
+                o.start("/sala/ping").add(miNombre).add(idPing).add((now - tRef) / second).send();
+            }
+            CADA::second => now;
+        }
+    }
+
+    fun void recibirHora(int id, float tEnvio, float obraHost, int hostCorre)
+    {
+        ((now - tRef) / second) - tEnvio => float rtt;
+        if (rtt < 0 || rtt > 1.0) return;                     // respuesta vieja o rara
+        // la hora del anfitrión AHORA = la que mandó + la mitad del viaje
+        obraHost + rtt / 2 => float obraHostAhora;
+        rtt => rtts[nMed % 8];
+        (corriendo && hostCorre ? obraHostAhora - obra() : 0.0) => errs[nMed % 8];
+        nMed++;
+        // la ida y vuelta más corta de las últimas 8 es la más confiable
+        Math.min(nMed, 8) $ int => int m;
+        0 => int mejor;
+        for (1 => int i; i < m; i++) if (rtts[i] < rtts[mejor]) i => mejor;
+        rtts[mejor] => latencia;
+
+        if (hostCorre && !corriendo) vecesCorre++; else 0 => vecesCorre;
+        if (!hostCorre && corriendo) vecesParado++; else 0 => vecesParado;
+        if (vecesCorre >= 3)
+        {
+            // el anfitrión ya está tocando y aquí no (no llegó "empezar" o se unió tarde): partir donde va él
+            obraHostAhora => obraAnfitrion;
+            0 => vecesCorre; 0 => nMed;
+            unirseEnCurso.broadcast();
+            return;
+        }
+        if (vecesParado >= 4)
+        {
+            // el anfitrión detuvo y aquí no llegó "detener"
+            0 => vecesParado;
+            detener.broadcast();
+            return;
+        }
+        if (!(hostCorre && corriendo)) return;
+        errs[mejor] => float e;
+        e => errorReloj;
+        if (Math.fabs(e) > SALTO) { e => correccion; 0 => nMed; ajustar.broadcast(); }
+        else if (Math.fabs(e) > 0.004)          // menos que esto es ruido de la medición (bloques de audio de ~6-12 ms)
+        {
+            Math.max(-PASO_MAX, Math.min(PASO_MAX, e * 0.5)) => correccion;
+            // las mediciones guardadas ya no valen igual: se descuenta la corrección
+            for (0 => int i; i < 8; i++) errs[i] - correccion => errs[i];
+            ajustar.broadcast();
+        }
+    }
+
+    fun string textoReloj()
+    {
+        if (modo != 2) return "";
+        if (latencia < 0) return "Reloj: buscando al anfitrión...";
+        return "Reloj sincronizado con el anfitrión (Wi-Fi: " + ((latencia * 1000) $ int) + " ms ida y vuelta"
+               + (corriendo ? ", diferencia " + ((Math.fabs(errorReloj) * 1000) $ int) + " ms)" : ")");
+    }
+
     fun string resumen()
     {
         "" => string s;
@@ -176,6 +275,16 @@ public class Red
                     buscar(msg.getString(0)) => int i;
                     if (i >= 0) { msg.getString(1) => instrumentos[i]; enviarLista(); }
                 }
+                else if (msg.address == "/sala/ping")
+                {
+                    buscar(msg.getString(0)) => int i;
+                    if (i > 0 && ips[i] != "")
+                    {
+                        OscOut o;
+                        o.dest(ips[i], PUERTO_INVITADO);
+                        o.start("/sala/pong").add(msg.getInt(1)).add(msg.getFloat(2)).add(corriendo ? obra() : -1.0).add(corriendo).send();
+                    }
+                }
                 else if (msg.address == "/sala/salir")
                 {
                     buscar(msg.getString(0)) => int i;
@@ -216,7 +325,13 @@ public class Red
                 }
                 else if (msg.address == "/sala/empezar")
                 {
-                    spork ~ dispararEn(msg.getFloat(0) - 0.01);
+                    // el mensaje tardó ~la mitad de la ida y vuelta en llegar: se descuenta
+                    (latencia > 0 ? latencia / 2 : 0.01) => float viaje;
+                    spork ~ dispararEn(Math.max(0.0, msg.getFloat(0) - viaje));
+                }
+                else if (msg.address == "/sala/pong")
+                {
+                    recibirHora(msg.getInt(0), msg.getFloat(1), msg.getFloat(2), msg.getInt(3));
                 }
                 else if (msg.address == "/sala/detener")
                 {

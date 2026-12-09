@@ -24,8 +24,11 @@ class TeclaPiano
     {
         if (ruta != archivo) { ruta => a.read; ruta => b.read; ruta => archivo; }
         0 => a.pos; 0 => b.pos;
-        rate * Math.pow(2, cents / 2400.0) => a.rate;
-        rate * Math.pow(2, -cents / 2400.0) => b.rate;
+        // las dos copias se separan ±cents/2, pero centradas según su volumen: con el 2.º piano en 0,
+        // la única copia que suena queda afinada (antes quedaba +cents/2 = +6 cents arriba)
+        (cents / 2.0) * (1.0 - doble) / (1.0 + doble) => float centro;
+        rate * Math.pow(2, (cents / 2.0 - centro) / 1200.0) => a.rate;
+        rate * Math.pow(2, (-cents / 2.0 - centro) / 1200.0) => b.rate;
         1.0 / (1.0 + doble) => a.gain;
         doble / (1.0 + doble) => b.gain;
         vel => outIzq.gain => outDer.gain;

@@ -48,6 +48,10 @@ for d in regiones:
     datos.append((d, x))
 
 pico = max(np.abs(x).max() for _, x in datos)
+# Afinación medida en cada muestra (2026-12-08, Álvaro notó notas desafinadas): de C4 hacia arriba, el promedio de los
+# centroides de los armónicos 1 y 2 (cada nota son 3 cuerdas apenas desafinadas: el pico más alto engaña); en los graves, los armónicos 2 y 3 (la fundamental del piano grave casi no se oye). Se corrigen
+# las que se desvían 3 cents o más; sobre C7 no se toca (el estirado de los agudos es normal en un piano).
+AFINACION = {}   # 2026-12-09: Álvaro sintió el arpegio peor con la afinación nota por nota ({34: 11, 36: 3, 38: 5, 40: 5, 46: 4, 52: 4, 54: 4, 56: 4, 58: 5, 62: 3}); se volvió a 0
 lineas = []
 for d, x in datos:
     kc = int(d["pitch_keycenter"])
@@ -56,7 +60,7 @@ for d, x in datos:
     with wave.open(str(SALIDA / nombre), "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((y * 32767).astype(np.int16).tobytes())
-    lineas.append(f"{kc} {d['lokey']} {d['hikey']} {d.get('tune', '0')} {nombre}")
+    lineas.append(f"{kc} {d['lokey']} {d['hikey']} {float(d.get('tune', 0)) + AFINACION.get(kc, 0):g} {nombre}")
 
 (SALIDA / "indice.txt").write_text(
     "# Piano Steinway B (VCSL, licencia CC0) | nota_centro desde hasta afinacion_cents archivo\n" + "\n".join(lineas) + "\n",

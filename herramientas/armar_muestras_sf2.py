@@ -23,6 +23,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("sf2"); ap.add_argument("salida")
 ap.add_argument("--banco", type=int, default=0); ap.add_argument("--programa", type=int, default=10)
 ap.add_argument("--duracion", type=float, default=6.0)
+ap.add_argument("--vel", type=int, default=-1, help="solo la capa de esta velocity (si el preset trae varias)")
 a = ap.parse_args()
 
 s = SF2(a.sf2)
@@ -39,6 +40,8 @@ for zp in zonasP:
         if "muestra" not in zi:
             continue
         z = {**glob, **zi}
+        if a.vel >= 0 and "rangoVel" in z and not (z["rangoVel"][0] <= a.vel <= z["rangoVel"][1]):
+            continue
         m = s.muestra(z["muestra"])
         raiz = z.get("raiz", -1)
         if raiz < 0: raiz = m["raiz"]
@@ -79,8 +82,13 @@ for rango in sorted(capas):
         if r != raiz:   # otra raíz en el mismo rango: llevarla a la raíz común
             paso = 2 ** ((raiz - r) / 12)
             y = np.interp(np.arange(int(len(y) / paso)) * paso, np.arange(len(y)), y)
+        y = y[:n]       # al reafinar puede quedar más larga que la capa base
         if canal == 2: est[:len(y)] += y[:, None]
         else: est[:len(y), canal] += y
+    # muestra con pan a un lado y sin su pareja: que suene en los dos canales
+    picoL, picoR = np.abs(est[:, 0]).max(), np.abs(est[:, 1]).max()
+    if picoR < 1e-6 < picoL: est[:, 1] = est[:, 0]
+    elif picoL < 1e-6 < picoR: est[:, 0] = est[:, 1]
     k = min(int(FINAL * SR), n)
     est[-k:] *= (np.linspace(1, 0, k) ** 2)[:, None]
     datos.append((rango, raiz, est))

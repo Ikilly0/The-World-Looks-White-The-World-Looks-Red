@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor de notas</title>
+<style>
+  :root { --fondo:#15161c; --panel:#1e2029; --borde:#333647; --texto:#e4e6f0; --tenue:#8a8fa8; --acento:#ff8c4a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--fondo); color:var(--texto); font:13px system-ui, "Segoe UI", sans-serif; overflow:hidden; }
+  #barra { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:7px 10px; background:var(--panel); border-bottom:1px solid var(--borde); }
+  #barra .grupo { display:flex; gap:6px; align-items:center; }
+  button { background:#2b2e3b; color:var(--texto); border:1px solid var(--borde); border-radius:5px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:#555a73; }
+  button.grande { font-size:15px; padding:5px 14px; min-width:92px; }
+  button.activo { background:#4a3222; border-color:var(--acento); }
+  select, input[type=number] { background:#2b2e3b; color:var(--texto); border:1px solid var(--borde); border-radius:5px; padding:4px; font:inherit; }
+  input[type=number] { width:56px; }
+  input[type=range] { width:90px; accent-color:var(--acento); }
+  label { color:var(--tenue); }
+  #reloj { font:600 17px ui-monospace, Consolas, monospace; min-width:150px; }
+  #estado { color:var(--tenue); margin-left:auto; }
+  #estado.ok { color:#7fd18b; } #estado.error { color:#ff6b6b; }
+  #zona { position:absolute; top:var(--alto-barra, 46px); left:0; right:0; bottom:0; }
+  canvas { display:block; position:absolute; left:0; top:0; }
+  #lateral { position:absolute; right:0; top:var(--alto-barra, 46px); bottom:0; width:270px; background:var(--panel); border-left:1px solid var(--borde); padding:10px; display:flex; flex-direction:column; gap:8px; overflow:auto; }
+  #lateral > * { flex-shrink:0; }
+  #lateral h3 { margin:6px 0 0; font-size:13px; color:var(--tenue); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  #mensaje { width:100%; height:120px; resize:vertical; background:#15161c; color:var(--texto); border:1px solid var(--borde); border-radius:5px; padding:6px; font:inherit; }
+  #info { white-space:pre-line; color:var(--texto); min-height:3.6em; }
+  .ayuda { color:var(--tenue); line-height:1.45; }
+  .ayuda b { color:var(--texto); font-weight:600; }
+  #aviso { position:absolute; left:50%; top:70px; transform:translateX(-50%); background:#2c3b2e; border:1px solid #5fae6b; padding:8px 14px; border-radius:6px; display:none; z-index:5; }
+  #carga { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(10,10,14,.85); font-size:16px; z-index:10; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <div class="grupo"><select id="pista" title="Pista"></select></div>
+  <div class="grupo">
+    <button id="bPlay" class="grande" title="Espacio">▶ Play</button>
+    <button id="bInicio" title="Inicio">⏮</button>
+    <span id="reloj">0:00.00</span>
+  </div>
+  <div class="grupo"><label>Canción</label><input type="range" id="volCancion" min="0" max="1.5" step="0.01" value="0.8"><button id="bMuteCancion" title="Silenciar la canción">M</button></div>
+  <div class="grupo"><label>Notas</label><input type="range" id="volNotas" min="0" max="2" step="0.01" value="1"><button id="bMuteNotas" title="Silenciar las notas">M</button></div>
+  <div class="grupo"><label>Ajustar a</label>
+    <select id="snap">
+      <option value="0">libre</option><option value="0.0625">1/16 de compás</option><option value="0.125" selected>1/8 (corchea)</option>
+      <option value="0.25">1/4 (negra)</option><option value="0.5">1/2</option><option value="1">1 compás</option>
+    </select>
+  </div>
+  <div class="grupo"><label><input type="checkbox" id="seguir" checked> seguir</label></div>
+  <span id="estado">cargando…</span>
+</div>
+<div id="zona"><canvas id="lienzo"></canvas></div>
+<div id="lateral">
+  <h3>Nota seleccionada</h3>
+  <div id="info">—</div>
+  <div class="grupo" style="display:flex;gap:6px;align-items:center">
+    <label>Fuerza</label><input type="range" id="velSel" min="1" max="127" value="100" style="width:120px"><input type="number" id="velNum" min="1" max="127" value="100">
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <button id="bPiecito" title="Agrega la misma nota una octava abajo (el piecito)">+ piecito (octava abajo)</button>
+    <button id="bBorrar" title="Supr">Borrar</button>
+  </div>
+  <h3>Mensaje para Claude</h3>
+  <textarea id="mensaje" placeholder="Escribe aquí lo que quieras que haga con estas notas (se guarda solo)."></textarea>
+  <h3>Cómo se usa</h3>
+  <div class="ayuda">
+    <b>Clic</b> en un espacio vacío: nota nueva (suena).<br>
+    <b>Arrastrar</b> una nota: moverla. Desde el <b>borde derecho</b>: alargarla.<br>
+    <b>Clic derecho</b>: borrar (arrastrando borra varias).<br>
+    <b>Shift + clic</b>: elegir varias. <b>Ctrl + arrastrar</b> en vacío: elegir con un recuadro.<br>
+    <b>Flechas ↑ ↓</b>: subir o bajar un semitono (con Shift, una octava). <b>← →</b>: mover según "Ajustar a".<br>
+    <b>Ctrl+C / Ctrl+V</b>: copiar y pegar donde está la línea de reproducción.<br>
+    <b>Ctrl+Z / Ctrl+Y</b>: deshacer / rehacer.<br>
+    <b>Espacio</b>: play / pausa. <b>Clic en la regla</b> de arriba: ir a ese momento.<br>
+    <b>Rueda</b>: subir/bajar notas. <b>Shift + rueda</b>: adelante/atrás. <b>Ctrl + rueda</b>: zoom.<br>
+    <b>Fuerza</b>: la franja de abajo; arrastra hacia arriba o abajo sobre las barritas.<br>
+    Las teclas del piano de la izquierda suenan al hacer clic.<br>
+    Los nombres de nota son los de FL (C5 = Do central).<br>
+    Todo se <b>guarda solo</b>. Si Claude cambia las notas, la página se actualiza sola.
+  </div>
+</div>
+<div id="aviso"></div>
+<div id="carga">Cargando la grabación y los sonidos…</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- constantes
+const PISTA = new URLSearchParams(location.search).get("pista") || "caja";
+// cada pista trae su configuración (la pongo yo en el .json): canción de fondo, desfase, tempo, rejilla y sonido
+let CONFIG = { cancion: "white", desfase: 0, bpm: 66, origen: 0.268, sonido: "musicbox" };
+let BPM = 66, NEGRA = 60 / BPM, COMPAS = 4 * NEGRA;
+let ORIGEN = 0.268;                   // la rejilla de compases calza con la caja (1.ª nota = compás 3, tiempo 4)
+const NOM = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const nombre = n => NOM[((n % 12) + 12) % 12] + Math.floor(n / 12);      // nombres de FL: 60 = C5
+const esNegra = n => [1,3,6,8,10].includes(((n % 12) + 12) % 12);
+const ANCHO_TECLADO = 58, ALTO_REGLA = 34, ALTO_FUERZA = 90, ANCHO_LATERAL = 270;
+
+// ---------------------------------------------------------------- estado
+let notas = [], mensaje = "", mtimeServidor = 0;
+let sel = new Set();
+let deshacer = [], rehacer = [];
+let pxPorSeg = 60, inicioVista = 0, filaAlto = 13, midiArriba = 88;
+let midiMin = 36, midiMax = 96, duracion = 160;
+let ctx = null, bufCancion = null, muestras = [];
+let tocando = false, posPausa = 0, ctxInicio = 0, posInicio = 0, fuenteCancion = null, programadoHasta = 0;
+let gCancion = null, gNotas = null, muteCancion = false, muteNotas = false;
+let voces = [];
+let largoNuevo = NEGRA / 2, fuerzaNueva = 100;
+let guardarPendiente = null, cambiosSinGuardar = false;
+let portapapeles = [];
+
+const $ = id => document.getElementById(id);
+const lienzo = $("lienzo"), g = lienzo.getContext("2d");
+
+// ---------------------------------------------------------------- carga
+async function cargar() {
+  const p = await fetch(`/api/pista/${PISTA}`).then(r => r.json());
+  ponerDatos(p);
+  ctx = new AudioContext();
+  gCancion = ctx.createGain(); gCancion.connect(ctx.destination);
+  gNotas = ctx.createGain(); gNotas.connect(ctx.destination);
+  aplicarVolumenes();
+  const [wav, indice] = await Promise.all([fetch(`/audio/${CONFIG.cancion}.wav`).then(r => r.arrayBuffer()), fetch("/muestras/musicbox/indice.txt").then(r => r.text())]);
+  bufCancion = await ctx.decodeAudioData(wav);
+  duracion = Math.max(duracion, bufCancion.duration);
+  for (const l of indice.split(/\r?\n/)) {
+    if (!l.trim() || l.startsWith("#")) continue;
+    const [centro, desde, hasta, afin, archivo] = l.trim().split(/\s+/);
+    const ab = await fetch("/muestras/musicbox/" + archivo).then(r => r.arrayBuffer());
+    muestras.push({ centro: +centro, desde: +desde, hasta: +hasta, afin: +afin, buf: await ctx.decodeAudioData(ab) });
+  }
+  $("carga").style.display = "none";
+  estado("listo", "ok");
+  setInterval(revisarServidor, 2000);
+  dibujar();
+}
+function ponerDatos(p) {
+  CONFIG = { ...CONFIG, ...(p.config || {}) };
+  BPM = CONFIG.bpm; NEGRA = 60 / BPM; COMPAS = 4 * NEGRA; ORIGEN = CONFIG.origen;
+  document.title = (p.nombre || PISTA) + " - editor de notas";
+  notas = p.notas.map((n, i) => ({ ...n, id: i + 1 }));
+  mensaje = p.mensaje || ""; $("mensaje").value = mensaje;
+  mtimeServidor = p.mtime || 0;
+  sel.clear(); actualizarInfo();
+}
+let proximoId = 100000;
+const nuevaId = () => ++proximoId;
+
+// ---------------------------------------------------------------- guardar
+function cambio() {                     // llamar DESPUÉS de cambiar algo (el estado anterior ya está en deshacer)
+  cambiosSinGuardar = true;
+  estado("sin guardar…");
+  clearTimeout(guardarPendiente);
+  guardarPendiente = setTimeout(guardar, 500);
+  actualizarInfo(); dibujar();
+}
+function foto() { deshacer.push(JSON.stringify(notas)); if (deshacer.length > 300) deshacer.shift(); rehacer = []; }
+async function guardar() {
+  const cuerpo = { notas: notas.map(({ t, d, n, v, g }) => ({ t, d, n, v, g: g || 0 })), mensaje: $("mensaje").value };
+  try {
+    const r = await fetch(`/api/pista/${PISTA}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    mtimeServidor = j.mtime; cambiosSinGuardar = false;
+    estado("guardado " + new Date().toLocaleTimeString(), "ok");
+  } catch (e) { estado("no se pudo guardar: " + e.message, "error"); }
+}
+async function revisarServidor() {
+  if (cambiosSinGuardar || arrastre) return;
+  try {
+    const est = await fetch("/api/estado").then(r => r.json());
+    if (est[PISTA] && est[PISTA] > mtimeServidor + 0.001) {
+      const p = await fetch(`/api/pista/${PISTA}`).then(r => r.json());
+      foto(); ponerDatos(p); dibujar();
+      avisar("Las notas cambiaron en el archivo (Claude): ya están actualizadas.");
+    }
+  } catch (e) { estado("sin conexión con el servidor", "error"); }
+}
+function estado(txt, clase = "") { const e = $("estado"); e.textContent = txt; e.className = clase; }
+function avisar(txt) { const a = $("aviso"); a.textContent = txt; a.style.display = "block"; clearTimeout(a._t); a._t = setTimeout(() => a.style.display = "none", 4000); }
+
+// ---------------------------------------------------------------- audio
+function aplicarVolumenes() {
+  if (!gCancion) return;
+  gCancion.gain.value = muteCancion ? 0 : +$("volCancion").value;
+  gNotas.gain.value = muteNotas ? 0 : +$("volNotas").value;
+  $("bMuteCancion").classList.toggle("activo", muteCancion);
+  $("bMuteNotas").classList.toggle("activo", muteNotas);
+}
+function muestraPara(n) {
+  let mejor = muestras[0];
+  for (const m of muestras) { if (n >= m.desde && n <= m.hasta) return m; if (Math.abs(m.centro - n) < Math.abs(mejor.centro - n)) mejor = m; }
+  return mejor;
+}
+// igual que la caja en la app: ataque 3 ms, al soltar se apaga en 0,7 s, volumen = fuerza (sin piso)
+// sonido neutro para las pistas que no son la caja (solo para oír las notas, no es el sonido final)
+function sonarSintetico(n, v, cuando, dur) {
+  const f = 440 * Math.pow(2, (n - 69) / 12), nivel = 0.10 * v / 127;
+  const amp = ctx.createGain(), filtro = ctx.createBiquadFilter();
+  filtro.type = "lowpass"; filtro.frequency.value = Math.min(6000, f * 5); filtro.Q.value = 0.7;
+  const vib = ctx.createOscillator(), vibG = ctx.createGain();
+  vib.frequency.value = 5.5; vibG.gain.setValueAtTime(0, cuando); vibG.gain.linearRampToValueAtTime(f * 0.009, cuando + 0.35);
+  vib.connect(vibG);
+  const oscs = [-6, 6].map(c => { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = f * Math.pow(2, c / 1200); vibG.connect(o.frequency); o.connect(filtro); return o; });
+  const fin = cuando + Math.max(0.05, dur);
+  amp.gain.setValueAtTime(0, cuando); amp.gain.linearRampToValueAtTime(nivel, cuando + 0.03);
+  amp.gain.setValueAtTime(nivel, fin); amp.gain.setTargetAtTime(0, fin, 0.06);
+  filtro.connect(amp).connect(gNotas);
+  for (const o of [...oscs, vib]) { o.start(cuando); o.stop(fin + 0.5); voces.push(o); o.onended = () => { voces = voces.filter(x => x !== o); }; }
+}
+function sonarNota(n, v, cuando, dur) {
+  if (CONFIG.sonido !== "musicbox") return sonarSintetico(n, v, cuando, dur);
+  if (!muestras.length) return;
+  const m = muestraPara(n);
+  const src = ctx.createBufferSource(); src.buffer = m.buf;
+  src.playbackRate.value = Math.pow(2, (n - m.centro + m.afin / 100) / 12);
+  const amp = ctx.createGain(); const nivel = 0.55 * v / 127;
+  amp.gain.setValueAtTime(0, cuando);
+  amp.gain.linearRampToValueAtTime(nivel, cuando + 0.003);
+  const fin = cuando + Math.max(0.01, dur);
+  amp.gain.setValueAtTime(nivel, fin);
+  amp.gain.setTargetAtTime(0, fin, 0.7 / 4);
+  src.connect(amp).connect(gNotas);
+  src.start(cuando); src.stop(fin + 1.2);
+  voces.push(src); src.onended = () => { voces = voces.filter(x => x !== src); };
+}
+function tiempoActual() { return tocando ? posInicio + (ctx.currentTime - ctxInicio) : posPausa; }
+function play() {
+  if (!ctx) return;
+  ctx.resume();
+  posInicio = posPausa; ctxInicio = ctx.currentTime + 0.05;
+  fuenteCancion = ctx.createBufferSource(); fuenteCancion.buffer = bufCancion; fuenteCancion.connect(gCancion);
+  const enCancion = posInicio + (CONFIG.desfase || 0);        // segundo de la canción que corresponde a posInicio
+  fuenteCancion.start(ctxInicio + Math.max(0, -enCancion), Math.max(0, enCancion));
+  programadoHasta = posInicio; tocando = true;
+  $("bPlay").textContent = "⏸ Pausa";
+}
+function pausa() {
+  if (!tocando) return;
+  posPausa = tiempoActual(); tocando = false;
+  try { fuenteCancion.stop(); } catch (e) {}
+  for (const v of voces) { try { v.stop(); } catch (e) {} }
+  voces = [];
+  $("bPlay").textContent = "▶ Play";
+}
+function irA(t) { const seguia = tocando; pausa(); posPausa = Math.max(0, Math.min(duracion, t)); if (seguia) play(); dibujar(); }
+function programar() {              // agenda las notas que vienen (cada 25 ms, 150 ms adelante)
+  if (!tocando) return;
+  const ahora = tiempoActual(), hasta = ahora + 0.15;
+  for (const nt of notas) {
+    if (nt.t >= programadoHasta && nt.t < hasta) sonarNota(nt.n, nt.v, ctxInicio + (nt.t - posInicio), nt.d);
+  }
+  programadoHasta = hasta;
+  if (ahora > duracion) { pausa(); posPausa = duracion; }
+}
+setInterval(programar, 25);
+
+// ---------------------------------------------------------------- geometría
+const W = () => lienzo.clientWidth, H = () => lienzo.clientHeight;
+const xDeT = t => ANCHO_TECLADO + (t - inicioVista) * pxPorSeg;
+const tDeX = x => inicioVista + (x - ANCHO_TECLADO) / pxPorSeg;
+const yDeMidi = n => ALTO_REGLA + (midiArriba - n) * filaAlto;     // borde de arriba de la fila
+const midiDeY = y => Math.floor(midiArriba - (y - ALTO_REGLA) / filaAlto) + 1;
+const abajoRoll = () => H() - ALTO_FUERZA;
+function ajustar(t) {
+  const paso = +$("snap").value * COMPAS;
+  if (!paso) return t;
+  return ORIGEN + Math.round((t - ORIGEN) / paso) * paso;
+}
+function compasDe(t) {
+  const b = (t - ORIGEN) / NEGRA;
+  const c = Math.floor(b / 4) + 1, tiempo = b - (c - 1) * 4 + 1;
+  return `compás ${c}, tiempo ${tiempo.toFixed(2)}`;
+}
+const reloj = t => { const s = Math.max(0, t); return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`; };
+
+// ---------------------------------------------------------------- dibujo
+function redimensionar() {
+  const alto = $("barra").offsetHeight;
+  document.documentElement.style.setProperty("--alto-barra", alto + "px");
+  const zona = $("zona"); zona.style.right = ANCHO_LATERAL + "px";
+  const r = window.devicePixelRatio || 1;
+  lienzo.style.width = zona.clientWidth + "px"; lienzo.style.height = zona.clientHeight + "px";
+  lienzo.width = zona.clientWidth * r; lienzo.height = zona.clientHeight * r;
+  g.setTransform(r, 0, 0, r, 0, 0);
+  dibujar();
+}
+let pedidoDibujo = false;
+function dibujar() { if (!pedidoDibujo) { pedidoDibujo = true; requestAnimationFrame(() => { pedidoDibujo = false; dibujarYa(); }); } }
+function dibujarYa() {
+  const w = W(), h = H(), abajo = abajoRoll();
+  g.fillStyle = "#14151b"; g.fillRect(0, 0, w, h);
+  midiArriba = Math.max(midiMin + 10, Math.min(midiMax, midiArriba));
+  const midiAbajo = midiArriba - (abajo - ALTO_REGLA) / filaAlto;
+  // filas (teclas negras más oscuras)
+  for (let n = Math.floor(midiAbajo); n <= midiArriba; n++) {
+    const y = yDeMidi(n);
+    g.fillStyle = esNegra(n) ? "#181a22" : "#1d1f28";
+    g.fillRect(ANCHO_TECLADO, y, w, filaAlto);
+    if (n % 12 === 0) { g.fillStyle = "#3a3d50"; g.fillRect(ANCHO_TECLADO, y + filaAlto - 1, w, 1); }
+  }
+  // rejilla: compases, tiempos y la subdivisión elegida
+  const tIni = tDeX(ANCHO_TECLADO), tFin = tDeX(w);
+  const paso = +$("snap").value * COMPAS;
+  if (paso && paso * pxPorSeg > 6) {
+    g.fillStyle = "rgba(255,255,255,0.035)";
+    for (let k = Math.ceil((tIni - ORIGEN) / paso); ORIGEN + k * paso < tFin; k++) g.fillRect(Math.round(xDeT(ORIGEN + k * paso)), ALTO_REGLA, 1, abajo - ALTO_REGLA);
+  }
+  for (let k = Math.ceil((tIni - ORIGEN) / NEGRA); ORIGEN + k * NEGRA < tFin; k++) {
+    const x = Math.round(xDeT(ORIGEN + k * NEGRA));
+    g.fillStyle = k % 4 === 0 ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.08)";
+    g.fillRect(x, ALTO_REGLA, 1, abajo - ALTO_REGLA);
+  }
+  // notas
+  for (const nt of notas) {
+    const x = xDeT(nt.t), x2 = xDeT(nt.t + nt.d), y = yDeMidi(nt.n);
+    if (x2 < ANCHO_TECLADO || x > w || y > abajo || y + filaAlto < ALTO_REGLA) continue;
+    const f = 0.35 + 0.65 * nt.v / 127, elegida = sel.has(nt.id);
+    g.fillStyle = elegida ? `rgba(255,190,120,${0.55 + 0.45 * f})` : `rgba(${Math.round(110 + 145 * f)},${Math.round(150 + 60 * f)},255,${0.45 + 0.55 * f})`;
+    const ancho = Math.max(3, x2 - x - 1);
+    g.fillRect(x, y + 1, ancho, filaAlto - 2);
+    g.strokeStyle = elegida ? "#fff" : "rgba(0,0,0,0.6)"; g.lineWidth = 1;
+    g.strokeRect(x + 0.5, y + 1.5, ancho - 1, filaAlto - 3);
+    if (ancho > 28 && filaAlto >= 11) { g.fillStyle = "rgba(0,0,0,0.75)"; g.font = `${Math.min(11, filaAlto - 3)}px system-ui`; g.fillText(nombre(nt.n), x + 3, y + filaAlto - 3); }
+  }
+  // recuadro de selección
+  if (arrastre && arrastre.tipo === "recuadro") {
+    g.strokeStyle = "#ffbe78"; g.setLineDash([4, 3]);
+    g.strokeRect(arrastre.x0, arrastre.y0, arrastre.x - arrastre.x0, arrastre.y - arrastre.y0); g.setLineDash([]);
+  }
+  // franja de fuerza
+  g.fillStyle = "#101117"; g.fillRect(0, abajo, w, ALTO_FUERZA);
+  g.fillStyle = "#333647"; g.fillRect(0, abajo, w, 1);
+  g.fillStyle = "#8a8fa8"; g.font = "11px system-ui"; g.fillText("fuerza", 8, abajo + 16);
+  for (const nt of notas) {
+    const x = xDeT(nt.t); if (x < ANCHO_TECLADO - 2 || x > w) continue;
+    const hh = (ALTO_FUERZA - 14) * nt.v / 127;
+    g.fillStyle = sel.has(nt.id) ? "#ffbe78" : "#7f9cff";
+    g.fillRect(x, abajo + ALTO_FUERZA - 4 - hh, 3, hh);
+    g.beginPath(); g.arc(x + 1.5, abajo + ALTO_FUERZA - 4 - hh, 2.5, 0, 7); g.fill();
+  }
+  // regla
+  g.fillStyle = "#1e2029"; g.fillRect(0, 0, w, ALTO_REGLA);
+  g.fillStyle = "#333647"; g.fillRect(0, ALTO_REGLA - 1, w, 1);
+  g.font = "11px system-ui";
+  for (let k = Math.ceil((tIni - ORIGEN) / COMPAS); ORIGEN + k * COMPAS < tFin; k++) {
+    const x = xDeT(ORIGEN + k * COMPAS);
+    g.fillStyle = "#5b6078"; g.fillRect(Math.round(x), 16, 1, ALTO_REGLA - 16);
+    if (COMPAS * pxPorSeg > 22 || k % 4 === 0) { g.fillStyle = "#c9cce0"; g.fillText(String(k + 1), x + 3, 28); }
+  }
+  const pasoSeg = pxPorSeg > 40 ? 1 : pxPorSeg > 12 ? 5 : 10;
+  for (let s = Math.ceil(Math.max(0, tIni) / pasoSeg) * pasoSeg; s < tFin; s += pasoSeg) {
+    const x = xDeT(s);
+    g.fillStyle = "#8a8fa8"; g.fillRect(Math.round(x), 0, 1, 5);
+    if (s % (pasoSeg * (pxPorSeg > 40 ? 5 : 2)) === 0 || pxPorSeg > 90) g.fillText(reloj(s).replace(/\.00$/, ""), x + 3, 11);
+  }
+  // teclado
+  for (let n = Math.floor(midiAbajo); n <= midiArriba; n++) {
+    const y = yDeMidi(n); if (y > abajo) continue;
+    g.fillStyle = esNegra(n) ? "#2a2c36" : "#d8dae4";
+    g.fillRect(0, y, ANCHO_TECLADO, filaAlto);
+    g.fillStyle = "#14151b"; g.fillRect(0, y + filaAlto - 1, ANCHO_TECLADO, 1);
+    if (n % 12 === 0 || filaAlto >= 12) { g.fillStyle = esNegra(n) ? "#c9cce0" : "#30323f"; g.font = `${Math.min(11, filaAlto - 2)}px system-ui`; g.fillText(nombre(n), 4, y + filaAlto - 3); }
+  }
+  g.fillStyle = "#1e2029"; g.fillRect(0, 0, ANCHO_TECLADO, ALTO_REGLA);
+  g.fillStyle = "#14151b"; g.fillRect(0, abajo, ANCHO_TECLADO, ALTO_FUERZA); g.fillStyle = "#8a8fa8"; g.fillText("fuerza", 8, abajo + 16);
+  // línea de reproducción
+  const tp = tiempoActual(), xp = xDeT(tp);
+  if (xp >= ANCHO_TECLADO && xp <= w) { g.fillStyle = "#ff8c4a"; g.fillRect(Math.round(xp), 0, 2, h); }
+  $("reloj").textContent = reloj(tp);
+  $("reloj").title = compasDe(tp);
+}
+function animar() {
+  if (tocando) {
+    const t = tiempoActual();
+    if ($("seguir").checked && !arrastre) {
+      const ancho = (W() - ANCHO_TECLADO) / pxPorSeg;
+      if (t > inicioVista + ancho * 0.85 || t < inicioVista) inicioVista = t - ancho * 0.15;
+    }
+    dibujarYa();
+  }
+  requestAnimationFrame(animar);
+}
+
+// ---------------------------------------------------------------- selección / info
+function actualizarInfo() {
+  const el = notas.filter(n => sel.has(n.id));
+  if (!el.length) { $("info").textContent = "—"; return; }
+  if (el.length === 1) {
+    const n = el[0];
+    $("info").textContent = `${nombre(n.n)}  (MIDI ${n.n})\nentra ${reloj(n.t)}  ·  dura ${n.d.toFixed(3)} s\n${compasDe(n.t)}\nfuerza ${n.v}`;
+  } else {
+    $("info").textContent = `${el.length} notas elegidas\n${reloj(Math.min(...el.map(n => n.t)))} – ${reloj(Math.max(...el.map(n => n.t + n.d)))}`;
+  }
+  const v = Math.round(el.reduce((a, n) => a + n.v, 0) / el.length);
+  $("velSel").value = v; $("velNum").value = v;
+}
+function notaEn(x, y) {
+  const n = midiDeY(y), t = tDeX(x);
+  for (let i = notas.length - 1; i >= 0; i--) {
+    const nt = notas[i];
+    if (nt.n === n && t >= nt.t && t <= nt.t + Math.max(nt.d, 4 / pxPorSeg)) return nt;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- mouse
+let arrastre = null;
+lienzo.addEventListener("contextmenu", e => e.preventDefault());
+lienzo.addEventListener("mousedown", e => {
+  const r = lienzo.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (ctx) ctx.resume();
+  if (y < ALTO_REGLA && x > ANCHO_TECLADO) { irA(tDeX(x)); arrastre = { tipo: "regla" }; return; }
+  if (y >= abajoRoll()) { if (x > ANCHO_TECLADO) { foto(); arrastre = { tipo: "fuerza" }; pintarFuerza(x, y); } return; }
+  if (x < ANCHO_TECLADO) { const n = midiDeY(y); if (ctx) sonarNota(n, 100, ctx.currentTime + 0.01, 0.4); return; }
+  const nt = notaEn(x, y);
+  if (e.button === 2) { foto(); arrastre = { tipo: "borrar", hubo: false }; borrarEn(x, y); return; }
+  if (nt) {
+    if (e.shiftKey) { sel.has(nt.id) ? sel.delete(nt.id) : sel.add(nt.id); actualizarInfo(); dibujar(); return; }
+    if (!sel.has(nt.id)) { sel.clear(); sel.add(nt.id); }
+    const borde = xDeT(nt.t + nt.d) - x < 7 && xDeT(nt.t + nt.d) - xDeT(nt.t) > 10;
+    foto();
+    arrastre = { tipo: borde ? "largo" : "mover", base: nt, x0: x, y0: y, movido: false,
+                 orig: notas.filter(n => sel.has(n.id)).map(n => ({ id: n.id, t: n.t, d: n.d, n: n.n })) };
+    if (!borde && ctx) sonarNota(nt.n, nt.v, ctx.currentTime + 0.01, 0.3);
+    actualizarInfo(); dibujar(); return;
+  }
+  if (e.ctrlKey) { arrastre = { tipo: "recuadro", x0: x, y0: y, x, y }; return; }
+  // nota nueva
+  foto();
+  const n = midiDeY(y), t = ajustar(tDeX(x));
+  const nueva = { id: nuevaId(), t: Math.max(0, +t.toFixed(4)), d: largoNuevo, n, v: fuerzaNueva, g: 0 };
+  notas.push(nueva); sel.clear(); sel.add(nueva.id);
+  if (ctx) sonarNota(n, nueva.v, ctx.currentTime + 0.01, Math.min(0.5, nueva.d));
+  arrastre = { tipo: "mover", base: nueva, x0: x, y0: y, movido: true, orig: [{ id: nueva.id, t: nueva.t, d: nueva.d, n }] };
+  cambio();
+});
+window.addEventListener("mousemove", e => {
+  const r = lienzo.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (!arrastre) {
+    const nt = (y > ALTO_REGLA && y < abajoRoll() && x > ANCHO_TECLADO) ? notaEn(x, y) : null;
+    lienzo.style.cursor = nt && xDeT(nt.t + nt.d) - x < 7 ? "ew-resize" : nt ? "move" : x < ANCHO_TECLADO ? "pointer" : "default";
+    lienzo.title = nt ? `${nombre(nt.n)} · ${reloj(nt.t)} · fuerza ${nt.v}` : "";
+    return;
+  }
+  if (arrastre.tipo === "regla") { irA(tDeX(x)); return; }
+  if (arrastre.tipo === "fuerza") { pintarFuerza(x, y); return; }
+  if (arrastre.tipo === "borrar") { borrarEn(x, y); return; }
+  if (arrastre.tipo === "recuadro") { arrastre.x = x; arrastre.y = y; dibujar(); return; }
+  const dtBruto = (x - arrastre.x0) / pxPorSeg;
+  if (arrastre.tipo === "mover") {
+    const b0 = arrastre.orig.find(o => o.id === arrastre.base.id);
+    const dt = ajustar(b0.t + dtBruto) - b0.t;
+    const dn = Math.round(-(y - arrastre.y0) / filaAlto);
+    if (Math.abs(x - arrastre.x0) < 3 && Math.abs(y - arrastre.y0) < 3 && !arrastre.movido) return;
+    arrastre.movido = true;
+    for (const o of arrastre.orig) { const nt = notas.find(n => n.id === o.id); if (!nt) continue;
+      nt.t = Math.max(0, +(o.t + dt).toFixed(4)); nt.n = Math.max(0, Math.min(127, o.n + dn)); }
+    if (dn !== arrastre.dnPrevio && ctx) { sonarNota(arrastre.base.n, arrastre.base.v, ctx.currentTime + 0.01, 0.25); arrastre.dnPrevio = dn; }
+  } else if (arrastre.tipo === "largo") {
+    arrastre.movido = true;
+    for (const o of arrastre.orig) { const nt = notas.find(n => n.id === o.id); if (!nt) continue;
+      let fin = o.t + o.d + dtBruto; const paso = +$("snap").value * COMPAS;
+      if (paso) fin = ajustar(fin);
+      nt.d = Math.max(0.03, +(fin - o.t).toFixed(4)); }
+    largoNuevo = arrastre.base.d;
+  }
+  actualizarInfo(); dibujar();
+});
+window.addEventListener("mouseup", () => {
+  if (!arrastre) return;
+  const a = arrastre; arrastre = null;
+  if (a.tipo === "recuadro") {
+    const tA = tDeX(Math.min(a.x0, a.x)), tB = tDeX(Math.max(a.x0, a.x));
+    const nA = midiDeY(Math.max(a.y0, a.y)), nB = midiDeY(Math.min(a.y0, a.y));
+    sel.clear();
+    for (const nt of notas) if (nt.t + nt.d >= tA && nt.t <= tB && nt.n >= nA && nt.n <= nB) sel.add(nt.id);
+    actualizarInfo(); dibujar(); return;
+  }
+  if (a.tipo === "mover" || a.tipo === "largo") { if (a.movido) cambio(); else deshacer.pop(); return; }
+  if (a.tipo === "borrar") { if (a.hubo) cambio(); else deshacer.pop(); return; }
+  if (a.tipo === "fuerza") { cambio(); return; }
+});
+function borrarEn(x, y) {
+  const nt = notaEn(x, y);
+  if (nt) { notas = notas.filter(n => n !== nt); sel.delete(nt.id); arrastre.hubo = true; dibujar(); }
+}
+function pintarFuerza(x, y) {
+  const v = Math.max(1, Math.min(127, Math.round(127 * (abajoRoll() + ALTO_FUERZA - 4 - y) / (ALTO_FUERZA - 14))));
+  const radio = 5 / pxPorSeg, t = tDeX(x);
+  const elegidas = sel.size > 1 ? notas.filter(n => sel.has(n.id)) : notas;
+  let cambio_ = false;
+  for (const nt of elegidas) if (Math.abs(nt.t - t) <= radio) { nt.v = v; cambio_ = true; }
+  if (cambio_) { fuerzaNueva = v; actualizarInfo(); dibujar(); }
+}
+lienzo.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = lienzo.getBoundingClientRect(), x = e.clientX - r.left;
+  if (e.ctrlKey) {
+    const t = tDeX(x);
+    pxPorSeg = Math.max(4, Math.min(800, pxPorSeg * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    inicioVista = t - (x - ANCHO_TECLADO) / pxPorSeg;
+  } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    inicioVista += (e.deltaX || e.deltaY) / pxPorSeg * 0.8;
+  } else {
+    midiArriba += e.deltaY > 0 ? -2 : 2;
+  }
+  inicioVista = Math.max(-2, Math.min(duracion - 2, inicioVista));
+  dibujar();
+}, { passive: false });
+
+// ---------------------------------------------------------------- teclado
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" && e.target.type === "number") return;
+  const elegidas = () => notas.filter(n => sel.has(n.id));
+  if (e.code === "Space") { e.preventDefault(); tocando ? pausa() : play(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { if (sel.size) { foto(); notas = notas.filter(n => !sel.has(n.id)); sel.clear(); cambio(); } e.preventDefault(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); if (deshacer.length) { rehacer.push(JSON.stringify(notas)); notas = JSON.parse(deshacer.pop()); sel.clear(); cambio(); } return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "y") { e.preventDefault(); if (rehacer.length) { deshacer.push(JSON.stringify(notas)); notas = JSON.parse(rehacer.pop()); sel.clear(); cambio(); } return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "a") { e.preventDefault(); notas.forEach(n => sel.add(n.id)); actualizarInfo(); dibujar(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "c") { const el = elegidas(); if (el.length) { const t0 = Math.min(...el.map(n => n.t)); portapapeles = el.map(n => ({ ...n, t: n.t - t0 })); avisar(`${el.length} notas copiadas`); } return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "v") { if (portapapeles.length) { foto(); const t0 = ajustar(tiempoActual()); sel.clear();
+      for (const p of portapapeles) { const nueva = { ...p, id: nuevaId(), t: +(t0 + p.t).toFixed(4), g: 0 }; notas.push(nueva); sel.add(nueva.id); } cambio(); } return; }
+  if ((e.key === "ArrowUp" || e.key === "ArrowDown") && sel.size) {
+    e.preventDefault(); foto(); const d = (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1);
+    for (const n of elegidas()) n.n = Math.max(0, Math.min(127, n.n + d));
+    const p = elegidas()[0]; if (p && ctx) sonarNota(p.n, p.v, ctx.currentTime + 0.01, 0.3);
+    cambio(); return;
+  }
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && sel.size) {
+    e.preventDefault(); foto(); const paso = (+$("snap").value * COMPAS) || 0.01;
+    for (const n of elegidas()) n.t = Math.max(0, +(n.t + (e.key === "ArrowRight" ? paso : -paso)).toFixed(4));
+    cambio(); return;
+  }
+  if (e.key === "Home") { irA(0); }
+});
+
+// ---------------------------------------------------------------- controles
+$("bPlay").onclick = () => tocando ? pausa() : play();
+$("bInicio").onclick = () => { irA(0); inicioVista = -1; dibujar(); };
+$("volCancion").oninput = aplicarVolumenes; $("volNotas").oninput = aplicarVolumenes;
+$("bMuteCancion").onclick = () => { muteCancion = !muteCancion; aplicarVolumenes(); };
+$("bMuteNotas").onclick = () => { muteNotas = !muteNotas; aplicarVolumenes(); };
+$("snap").onchange = dibujar;
+function ponerFuerza(v) { const el = notas.filter(n => sel.has(n.id)); if (!el.length) { fuerzaNueva = v; return; } for (const n of el) n.v = v; fuerzaNueva = v; cambio(); }
+$("velSel").addEventListener("pointerdown", () => { if (sel.size) foto(); });
+$("velSel").oninput = () => { $("velNum").value = $("velSel").value; ponerFuerza(+$("velSel").value); };
+$("velNum").onchange = () => { if (sel.size) foto(); $("velSel").value = $("velNum").value; ponerFuerza(Math.max(1, Math.min(127, +$("velNum").value))); };
+$("bBorrar").onclick = () => { if (sel.size) { foto(); notas = notas.filter(n => !sel.has(n.id)); sel.clear(); cambio(); } };
+$("bPiecito").onclick = () => {
+  const el = notas.filter(n => sel.has(n.id)); if (!el.length) { avisar("Primero elige una o más notas."); return; }
+  foto(); let agregadas = 0;
+  for (const n of el) {
+    if (notas.some(m => m.n === n.n - 12 && Math.abs(m.t - n.t) < 0.02)) continue;
+    notas.push({ id: nuevaId(), t: n.t, d: n.d, n: n.n - 12, v: n.v, g: n.g || 0 }); agregadas++;
+  }
+  avisar(agregadas ? `Piecito agregado a ${agregadas} nota(s)` : "Esas notas ya tenían piecito");
+  cambio();
+};
+$("mensaje").oninput = () => { cambiosSinGuardar = true; estado("sin guardar…"); clearTimeout(guardarPendiente); guardarPendiente = setTimeout(guardar, 800); };
+window.addEventListener("resize", redimensionar);
+window.addEventListener("beforeunload", e => { if (cambiosSinGuardar) { guardar(); } });
+
+redimensionar();
+inicioVista = 6; midiArriba = 86;
+fetch("/api/pistas").then(r => r.json()).then(lista => {
+  const s = $("pista");
+  for (const p of lista) { const o = document.createElement("option"); o.value = p.pista; o.textContent = `${p.nombre} (${p.notas})`; if (p.pista === PISTA) o.selected = true; s.appendChild(o); }
+  s.onchange = () => { location.search = "?pista=" + s.value; };
+});
+cargar().then(() => {
+  if (notas.length) { const t0 = Math.min(...notas.map(n => n.t)), alto = Math.max(...notas.map(n => n.n)); inicioVista = Math.max(-1, t0 - 3); midiArriba = Math.min(midiMax, alto + 6); dibujar(); }
+}).catch(e => { $("carga").textContent = "Error al cargar: " + e.message; console.error(e); });
+requestAnimationFrame(animar);
+</script>
+</body>
+</html>

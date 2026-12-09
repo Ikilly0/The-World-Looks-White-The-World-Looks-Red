@@ -3,8 +3,15 @@ referencia/
 *.wav
 # excepción: las muestras de instrumentos (CC0) sí van en el repo, la app las necesita
 !muestras/**/*.wav
+# pero el zumbido es un trozo de la grabación original: no se sube sin que Álvaro lo decida
+muestras/zumbido/
+muestras/guitarra_original/
 *.mp3
 *.mkv
 __pycache__/
 # copia vieja de la app que se entregó en la T3 (pesa 28 MB)
 entrega_T3/*.zip
+
+# editor de notas: datos sacados de la grabación (espectro) y el historial de cambios
+editor/datos/espectro.*
+editor/datos/historial/

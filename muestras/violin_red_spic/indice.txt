@@ -1,0 +1,12 @@
+# ViolinEnsSpic.sfz (licencia CC0) | nota_centro desde hasta afinacion_cents archivo
+55 55 55 0 m_55.wav
+57 56 57 0 m_57.wav
+59 58 60 0 m_59.wav
+62 61 63 0 m_62.wav
+66 64 67 0 m_66.wav
+69 68 70 0 m_69.wav
+72 71 73 0 m_72.wav
+76 74 77 0 m_76.wav
+79 78 80 0 m_79.wav
+83 81 84 0 m_83.wav
+86 85 86 0 m_86.wav

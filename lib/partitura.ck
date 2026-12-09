@@ -1,11 +1,14 @@
 // Lee una partitura .txt exportada con herramientas/exportar_partitura.py
-// Formato: una nota por línea -> inicio_seg duracion_seg nota_midi [velocity]  (líneas con # se ignoran)
+// Formato: una nota por línea -> inicio_seg duracion_seg nota_midi [velocity [grupo]]  (líneas con # se ignoran)
+// grupo (opcional): las notas seguidas con el mismo número distinto de 0 se tocan con UNA tecla en el modo juego
+// (p. ej. un pasaje rápido de a 4 notas por tecla). 0 = la app agrupa sola.
 public class Partitura
 {
     float inicio[0];
     float duracion[0];
     int nota[0];
     float fuerza[0];           // velocity 0-1 (0.75 si el archivo no la trae)
+    int grupo[0];              // grupo forzado para el modo juego (0 = ninguno)
     int teclaDeNota[128];      // índice de tecla del computador asignada a cada nota (-1 = ninguna)
     int notasUsadas[0];        // alturas distintas, de grave a agudo
     0 => int menor;
@@ -28,7 +31,9 @@ public class Partitura
             Std.atoi(tok.next()) => int n;
             0.75 => float v;
             if (tok.more()) Std.atoi(tok.next()) / 127.0 => v;
-            inicio << a; duracion << d; nota << n; fuerza << v;
+            0 => int gr;
+            if (tok.more()) Std.atoi(tok.next()) => gr;
+            inicio << a; duracion << d; nota << n; fuerza << v; grupo << gr;
             if (a + d > largo) a + d => largo;
         }
         f.close();

@@ -1,4 +1,5 @@
-# Cello | 133 notas | tiempos desde el segundo 160.5 del MIDI
+# Cello | 134 notas | tiempos desde el segundo 160.5 del MIDI
+0.000 2.167 48 127
 2.167 2.667 47 127
 4.833 2.667 50 127
 7.500 2.667 43 127

@@ -1,0 +1,16 @@
+# SViolinVib.sfz (licencia CC0) | nota_centro desde hasta afinacion_cents archivo
+55 55 55 0 m_55.wav
+57 56 58 0 m_57.wav
+60 59 61 0 m_60.wav
+64 62 65 0 m_64.wav
+67 66 67 0 m_67.wav
+69 68 70 0 m_69.wav
+72 71 73 0 m_72.wav
+76 74 77 0 m_76.wav
+79 78 79 0 m_79.wav
+81 80 82 0 m_81.wav
+84 83 85 0 m_84.wav
+88 86 89 0 m_88.wav
+91 90 91 0 m_91.wav
+93 92 94 0 m_93.wav
+96 95 96 0 m_96.wav

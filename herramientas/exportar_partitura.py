@@ -15,7 +15,10 @@ if "--desde" in args:
     desde = float(args[i + 1])
     del args[i:i + 2]
 midi, pista, salida = args
-notas = [(a - desde, b - a, n, v) for (a, b, n, v) in notas_midi(midi, con_fuerza=True)[pista] if a >= desde - 0.01]
+# las notas que empiezan antes de --desde pero siguen sonando en ese segundo también van, desde 0
+# (2026-12-08: el primer acorde de la guitarra de Red empieza 0,5 s antes y se perdía)
+notas = [(max(0.0, a - desde), b - max(a, desde), n, v) for (a, b, n, v) in notas_midi(midi, con_fuerza=True)[pista]
+         if a >= desde - 0.01 or b > desde + 0.05]
 # el MIDI a veces repite la misma nota dos veces en el mismo instante: se deja una
 vistas, unicas = set(), []
 for nota in notas:
