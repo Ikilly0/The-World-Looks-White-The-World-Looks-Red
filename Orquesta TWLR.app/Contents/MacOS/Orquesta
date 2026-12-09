@@ -1,10 +1,16 @@
 #!/bin/bash
-# Orquesta TWLR.app: abre la app (app.ck) que está en la MISMA carpeta que esta .app.
-# Trae ChucK + ChuGL adentro (Contents/Resources/chuck): no hace falta instalar nada.
-# Si se quiere abrir desde otro lugar (Dock, Escritorio, carpeta Obras): usar un alias de la .app.
+# Orquesta TWLR.app: abre la app de la orquesta (app.ck) con el ChucK + ChuGL que trae adentro
+# (Contents/Resources/chuck): no hace falta instalar nada.
+#  - Versión completa (portafolio T3/appcompacta): la obra va DENTRO de la .app, en Contents/Resources/obra
+#    (app.ck, lib, partituras, muestras). Es un solo archivo: se puede copiar o mover a cualquier parte.
+#  - Versión de desarrollo (repo de la app): sin obra adentro, abre el app.ck que está en la carpeta de la .app.
 AQUI="$(cd "$(dirname "$0")" && pwd)"            # .../Orquesta TWLR.app/Contents/MacOS
 RES="$(cd "$AQUI/../Resources" && pwd)"
-CARPETA="$(cd "$AQUI/../../.." && pwd)"          # la carpeta que tiene la .app, app.ck, lib, muestras...
+if [ -f "$RES/obra/app.ck" ]; then
+  CARPETA="$RES/obra"                             # la obra viene adentro
+else
+  CARPETA="$(cd "$AQUI/../../.." && pwd)"        # la carpeta que tiene la .app, app.ck, lib, muestras...
+fi
 LOG="$HOME/Library/Logs/Orquesta TWLR.log"
 mkdir -p "$HOME/Library/Logs"
 
@@ -12,7 +18,7 @@ aviso() { osascript -e "display alert \"Orquesta TWLR\" message \"$1\"" >/dev/nu
 
 cd "$CARPETA" || exit 1
 if [ ! -f app.ck ]; then
-  aviso "No encuentro la app (app.ck) junto a Orquesta TWLR.app. La .app tiene que quedar dentro de su carpeta, junto a app.ck, lib, muestras y partituras. Para abrirla desde otro lugar, crea un alias (clic derecho > Crear alias)."
+  aviso "No encuentro la obra (app.ck): ni dentro de Orquesta TWLR.app ni en su carpeta. Vuelve a bajar la app completa."
   exit 1
 fi
 

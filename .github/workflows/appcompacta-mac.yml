@@ -13,35 +13,42 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - name: Clonar solo T3/appcompacta del repo del curso
+      - name: Clonar solo T3/appcompacta del repo del curso y dejar SOLO la .app
         run: |
           if command -v chuck; then echo "ERROR: este Mac ya tiene chuck"; exit 1; fi
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/OrquestaLaptopsUC/OrquestaLaptopsUC.github.io.git curso
           cd curso && git sparse-checkout set 2026/portafolios/Alvaro_Bustos/T3
           git log --oneline -1
-          mkdir -p "$HOME/Obras"
-          mv 2026/portafolios/Alvaro_Bustos/T3/appcompacta "$HOME/Obras/The World Looks Red"
-          ls -la "$HOME/Obras/The World Looks Red"
-          ls "$HOME/Obras/The World Looks Red/muestras"
+          ls -la 2026/portafolios/Alvaro_Bustos/T3/appcompacta
+          # la .app sola, sin carpeta al lado: en Aplicaciones del usuario y copiada con Finder (ditto) al Escritorio
+          mkdir -p "$HOME/Applications" "$HOME/Desktop"
+          mv "2026/portafolios/Alvaro_Bustos/T3/appcompacta/Orquesta TWLR.app" "$HOME/Applications/"
+          ditto "$HOME/Applications/Orquesta TWLR.app" "$HOME/Desktop/Orquesta TWLR.app"
+          rm -rf "$GITHUB_WORKSPACE/curso"
+          du -sh "$HOME/Applications/Orquesta TWLR.app"
+          ls "$HOME/Applications/Orquesta TWLR.app/Contents/Resources/obra/muestras"
 
-      - name: Doble clic en la .app - recorre todas las pantallas
+      - name: Doble clic en la .app sola (Aplicaciones y Escritorio) - recorre todas las pantallas
         run: |
           LOG="$HOME/Library/Logs/Orquesta TWLR.log"
-          for intento in 1 2; do
-            rm -f "$LOG"
-            perl -e 'alarm 200; exec @ARGV' open -W -n "$HOME/Obras/The World Looks Red/Orquesta TWLR.app" --args prueba_elegir; echo "open terminó con código $?"
-            sleep 1
-            grep -q "PRUEBA_ELEGIR fin" "$LOG" && break
-            echo "--- intento $intento falló:"; grep -iE "rror|zumbido" "$LOG" | head
+          for APP in "$HOME/Applications/Orquesta TWLR.app" "$HOME/Desktop/Orquesta TWLR.app"; do
+            for intento in 1 2; do
+              rm -f "$LOG"
+              perl -e 'alarm 200; exec @ARGV' open -W -n "$APP" --args prueba_elegir; echo "open terminó con código $?"
+              sleep 1
+              grep -q "PRUEBA_ELEGIR fin" "$LOG" && break
+              echo "--- intento $intento falló:"; grep -iE "rror" "$LOG" | head
+            done
+            head -1 "$LOG"; grep -iE "zumbido|PRUEBA_ELEGIR fin" "$LOG" | head -3
+            grep -q "PRUEBA_ELEGIR fin" "$LOG" && echo "OK: $APP abre sola, sin ChucK instalado"
+            grep -q "PRUEBA_ELEGIR fin" "$LOG" || exit 1
           done
-          grep -iE "zumbido|chugl.chug|PRUEBA_ELEGIR fin" "$LOG" | head -5
-          grep -q "PRUEBA_ELEGIR fin" "$LOG" && echo "OK: appcompacta abre con doble clic sin ChucK instalado"
 
-      - name: Sala automática
+      - name: Sala automática (con la obra que está dentro de la .app)
         run: |
-          A="$HOME/Obras/The World Looks Red"; CK="$A/Orquesta TWLR.app/Contents/Resources/chuck"
+          A="$HOME/Applications/Orquesta TWLR.app/Contents/Resources"; CK="$A/chuck"
           IP="$(ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 127.0.0.1)"
-          cd "$A"
+          cd "$A/obra"
           perl -e 'alarm 45; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$IP:prueba_flujo_host" > /tmp/host.txt 2>&1 &
           sleep 4
           perl -e 'alarm 40; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$IP:prueba_auto_inv" > /tmp/inv.txt 2>&1 || true
