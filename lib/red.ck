@@ -95,8 +95,10 @@ public class Red
         return 1;
     }
 
+    time tBusqueda;
     fun void barrer()
     {
+        now => tBusqueda;
         miIp.rfind(".") => int p;
         miIp.substring(0, p + 1) => string prefijo;      // "192.168.1."
         OscOut o;
@@ -127,6 +129,7 @@ public class Red
             ENTRE_RONDAS => now;                       // espera las respuestas (y por si hay otra sala)
             if (salasIp.size() > 0) break;
         }
+        <<< "[sala] búsqueda terminada:", salasIp.size(), "sala(s) en", (now - tBusqueda) / ms, "ms" >>>;
         if (salasIp.size() == 0) "No encontré ninguna sala en esta red." => estado;
         else "Salas encontradas: " + salasIp.size() => estado;
         0 => buscando;
@@ -184,6 +187,7 @@ public class Red
             OscOut o;
             o.dest(ipAnfitrion, PUERTO_ANFITRION);
             o.start("/sala/unirse").add(miNombre).add(miInstrumento).add(miIp).send();
+            if (intentos == 0) <<< "[sala] invitado pide entrar a", ipAnfitrion, "como", miNombre, "ip", miIp >>>;
             intentos++;
             500::ms => now;
         }
@@ -357,6 +361,7 @@ public class Red
             while (entradaHost.recv(msg))
             {
                 if (modo != 1) continue;
+                if (msg.address != "/sala/ping" && msg.address != "/sala/buscar") <<< "[sala] anfitrión recibe", msg.address, msg.getString(0) >>>;
                 if (msg.address == "/sala/unirse")
                 {
                     buscar(msg.getString(0)) => int i;

@@ -81,12 +81,14 @@ jobs:
           cd "$A"
           for ip in 127.0.0.1 "$IP"; do
             echo "===== con IP $ip"
-            perl -e 'alarm 90; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_flujo_host" > /tmp/host.txt 2>&1 &
+            perl -e 'alarm 45; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_flujo_host" > /tmp/host.txt 2>&1 &
             sleep 4
-            perl -e 'alarm 80; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_auto_inv" > /tmp/inv.txt 2>&1
+            perl -e 'alarm 40; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_auto_inv" > /tmp/inv.txt 2>&1
             wait
-            grep -E "FLUJO|rror" /tmp/inv.txt | head -12
-            grep -E "FLUJO|rror" /tmp/host.txt | head -4
+            echo "--- invitado (sin los avisos de envío de OscOut: $(grep -c OscOut /tmp/inv.txt))"
+            grep -v -E "OscOut|^\[chuck\]" /tmp/inv.txt | tail -40
+            echo "--- anfitrión"
+            grep -v -E "OscOut|^\[chuck\]" /tmp/host.txt | tail -30
             grep -q "entró solo" /tmp/inv.txt && echo "OK: entró sola a la sala ($ip)"
           done
 
