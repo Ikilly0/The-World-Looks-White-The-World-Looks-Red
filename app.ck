@@ -429,6 +429,7 @@ UI_String ipHost("192.168.");
 0 => int pidiendoIp;               // 1 = en el inicio se apretó "Unirse a sala": se buscan salas solas (y se puede escribir la IP)
 0 => int verIpManual;              // 1 = se abrió "Escribir la IP a mano"
 0 => int idBusqueda;               // cambia con cada búsqueda (la que quedó vieja no entra sola)
+"" => string ipAutoEntrar;         // sala encontrada sola: entra el ciclo principal (ver entrarSiHayUna)
 // en la sala cada laptop se muestra con el final de su IP (ya no se pide nombre)
 fun string nombreLaptop()
 {
@@ -785,7 +786,9 @@ fun void entrarSiHayUna(int id)
 {
     100::ms => now;
     while (red.buscando) 50::ms => now;
-    if (id == idBusqueda && pidiendoIp && pantalla == 0 && red.salasIp.size() == 1) accionUnirse(red.salasIp[0]);
+    // OJO: aquí NO se llama a accionUnirse: en ChucK, lo que este shred lance (saludar, preguntar la hora)
+    // muere cuando este shred termina. Lo hace el ciclo principal, que vive siempre.
+    if (id == idBusqueda && pidiendoIp && pantalla == 0 && red.salasIp.size() == 1) red.salasIp[0] => ipAutoEntrar;
 }
 fun void accionTocar()
 {
@@ -1840,6 +1843,7 @@ while (true)
 {
     GG.nextFrame() => now;
     distribuir();
+    if (ipAutoEntrar != "") { ipAutoEntrar => string ip; "" => ipAutoEntrar; if (pantalla == 0 && pidiendoIp) accionUnirse(ip); }
     if (pantalla == 0) pantallaInicio();
     else if (pantalla == 1) pantallaElegir();
     else if (pantalla == 2) { pantallaOrgano(); actualizarOrgano(); }
