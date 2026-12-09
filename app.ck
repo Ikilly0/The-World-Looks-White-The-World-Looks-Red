@@ -1865,6 +1865,10 @@ fun void pruebaTodo()
         <<< "PRUEBA_VISUAL", NOMBRE_INST_RED[i], visResumen() >>>;
         detenerLocal(); 300::ms => now; w.closeFile(); dac =< w;
     }
+    // el órgano otra vez, ya con la app andando hace rato (el primero coincide con el arranque)
+    0 => instSeccion2.val; irSeccion2(); 50::ms => now; empezarLocal(); 1::second => now; visReiniciar(); 9::second => now;
+    <<< "PRUEBA_VISUAL Órgano (otra vez)", visResumen() >>>;
+    detenerLocal(); 300::ms => now;
     // apretar tarde: batería, bloque de 0:42 apretado 1 s tarde (la guía apagada)
     0 => guia.val; 5 => instSeccion2.val; irSeccion2(); 50::ms => now;
     dac => WvOut2 w2 => blackhole; me.dir() + "pruebas/app_todo_tarde.wav" => w2.wavFilename;
