@@ -1,7 +1,9 @@
 // =====================================================================
 //  RED: salas por Wi-Fi con OSC (todos en la misma red).
 //   - El anfitrión "crea la sala": escucha en el puerto 47900.
-//   - Los invitados se "unen" escribiendo la IP del anfitrión.
+//   - Los invitados se "unen": la app busca sola al anfitrión en la red (2026-12-09: le pregunta a toda la red
+//     con 255.255.255.255 y además a cada dirección x.y.z.1-254 de su red, por si el broadcast no pasa);
+//     si hay una sola sala entra sola. Escribir la IP a mano queda como respaldo.
 //   - El anfitrión ve quién toca qué y da "Empezar": todos parten juntos.
 //   - RELOJ COMÚN (2026-12-09): todos tocan contra el reloj de la obra del anfitrión (segundos desde que empieza
 //     White, sigue en Red). Cada invitado le pregunta la hora 4 veces por segundo (ping/pong), mide cuánto tarda
@@ -58,6 +60,80 @@ public class Red
     OscMsg msg; OscMsg msgInv;
     0 => int escuchandoHost; 0 => int escuchandoInv; 0 => int preguntando; 0 => int saludando;
 
+    // ---- buscar salas en la red (sin escribir la IP) ----
+    string salasIp[0];           // anfitriones que respondieron
+    int salasCuantos[0];         // cuántas laptops tiene cada sala
+    0 => int buscando;
+    3 => int RONDAS_BUSQUEDA;    // se pregunta 3 veces (la Wi-Fi pierde mensajes)
+    400::ms => dur ENTRE_RONDAS;
+
+    fun int esIp(string ip) { return ip.length() > 0 && ip.charAt(0) >= '0' && ip.charAt(0) <= '9'; }
+
+    fun void abrirEntradaInv()
+    {
+        if (escuchandoInv) return;
+        PUERTO_INVITADO => entradaInv.port;
+        entradaInv.addAddress("/sala/lista, s");
+        entradaInv.addAddress("/sala/empezar, f");
+        entradaInv.addAddress("/sala/detener, i");
+        entradaInv.addAddress("/sala/pong, i f f i");
+        entradaInv.addAddress("/sala/aqui, s i");
+        now => tRef;
+        1 => escuchandoInv;
+        spork ~ escucharInvitado();
+    }
+
+    // empieza a buscar anfitriones; la app mira `buscando` y `salasIp`
+    fun int buscarSalas(string ipMia)
+    {
+        ipMia => miIp;
+        salasIp.clear(); salasCuantos.clear();
+        if (!esIp(miIp)) { "No sé la IP de este computador: abre la app con tocar.bat o tocar.command." => estado; return 0; }
+        abrirEntradaInv();
+        "Buscando salas en la red..." => estado;
+        if (!buscando) { 1 => buscando; spork ~ barrer(); }   // `buscando` ya vale 1 al volver (la pantalla no muestra "no encontré")
+        return 1;
+    }
+
+    fun void barrer()
+    {
+        miIp.rfind(".") => int p;
+        miIp.substring(0, p + 1) => string prefijo;      // "192.168.1."
+        OscOut o;
+        for (0 => int ronda; ronda < RONDAS_BUSQUEDA; ronda++)
+        {
+            // a todos de una vez (si la red y el sistema lo dejan)
+            o.dest("255.255.255.255", PUERTO_ANFITRION);
+            o.start("/sala/buscar").add(miIp).send();
+            if (miIp == "127.0.0.1")
+            {
+                o.dest("127.0.0.1", PUERTO_ANFITRION);
+                o.start("/sala/buscar").add(miIp).send();
+            }
+            else
+            {
+                // y uno por uno a la red x.y.z.1-254 (los celulares compartiendo internet y casi todas las casas usan esta)
+                for (1 => int i; i < 255; i++)
+                {
+                    o.dest(prefijo + i, PUERTO_ANFITRION);
+                    o.start("/sala/buscar").add(miIp).send();
+                    if (i % 32 == 0) 1::ms => now;     // sin trabar la app
+                }
+            }
+            ENTRE_RONDAS => now;
+        }
+        if (salasIp.size() == 0) "No encontré ninguna sala en esta red." => estado;
+        else "Salas encontradas: " + salasIp.size() => estado;
+        0 => buscando;
+    }
+
+    fun void anotarSala(string ip, int n)
+    {
+        if (!esIp(ip)) return;
+        for (0 => int i; i < salasIp.size(); i++) if (salasIp[i] == ip) { n => salasCuantos[i]; return; }
+        salasIp << ip; salasCuantos << n;
+    }
+
     // ---------------------------------------------------------------
     fun void crearSala(string nombre, string ip)
     {
@@ -66,7 +142,7 @@ public class Red
         nombres.clear(); instrumentos.clear(); ips.clear();
         nombres << nombre; instrumentos << miInstrumento; ips << "";
         1 => conectado;
-        "Sala creada. Los demás se unen con la IP " + ip => estado;
+        "Sala creada. Los demás aprietan \"Unirse a sala\" y te encuentran solos (tu IP: " + ip + ")" => estado;
         if (!escuchandoHost)
         {
             PUERTO_ANFITRION => entradaHost.port;
@@ -74,6 +150,7 @@ public class Red
             entradaHost.addAddress("/sala/instrumento, s s");
             entradaHost.addAddress("/sala/salir, s");
             entradaHost.addAddress("/sala/ping, s i f");
+            entradaHost.addAddress("/sala/buscar, s");
             1 => escuchandoHost;
             spork ~ escucharAnfitrion();
         }
@@ -87,17 +164,7 @@ public class Red
         0 => conectado; -1.0 => latencia; 0 => nMed; 0 => vecesCorre; 0 => vecesParado;
         nombres.clear(); instrumentos.clear();
         "Conectando con " + ipHost + "..." => estado;
-        if (!escuchandoInv)
-        {
-            PUERTO_INVITADO => entradaInv.port;
-            entradaInv.addAddress("/sala/lista, s");
-            entradaInv.addAddress("/sala/empezar, f");
-            entradaInv.addAddress("/sala/detener, i");
-            entradaInv.addAddress("/sala/pong, i f f i");
-            now => tRef;
-            1 => escuchandoInv;
-            spork ~ escucharInvitado();
-        }
+        abrirEntradaInv();
         if (!saludando) spork ~ saludar();
         if (!preguntando) spork ~ preguntarHora();
     }
@@ -311,6 +378,16 @@ public class Red
                         o.start("/sala/pong").add(msg.getInt(1)).add(msg.getFloat(2)).add(corriendo ? obra() : -1.0).add(corriendo).send();
                     }
                 }
+                else if (msg.address == "/sala/buscar")
+                {
+                    // alguien busca salas: se le responde con la IP de este anfitrión
+                    if (esIp(miIp) && esIp(msg.getString(0)))
+                    {
+                        OscOut o;
+                        o.dest(msg.getString(0), PUERTO_INVITADO);
+                        o.start("/sala/aqui").add(miIp).add(cuantos()).send();
+                    }
+                }
                 else if (msg.address == "/sala/salir")
                 {
                     buscar(msg.getString(0)) => int i;
@@ -332,6 +409,7 @@ public class Red
             entradaInv => now;
             while (entradaInv.recv(msgInv))
             {
+                if (msgInv.address == "/sala/aqui") { anotarSala(msgInv.getString(0), msgInv.getInt(1)); continue; }
                 if (modo != 2) continue;
                 if (msgInv.address == "/sala/lista")
                 {

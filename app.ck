@@ -426,7 +426,9 @@ UI_Float salaSynth(0.15);
 // ------------------------- ESTADO DE LA APP -------------------------
 0 => int pantalla;                 // 0 inicio, 1 elegir, 2 tocar con bloques, 3 tocar zumbido, 4 violín de White libre, 5 escuchar ejemplo, 6 synth de Red libre
 UI_String ipHost("192.168.");
-0 => int pidiendoIp;               // 1 = en el inicio se abrió "Unirse a sala" y se pide la IP del anfitrión
+0 => int pidiendoIp;               // 1 = en el inicio se apretó "Unirse a sala": se buscan salas solas (y se puede escribir la IP)
+0 => int verIpManual;              // 1 = se abrió "Escribir la IP a mano"
+0 => int idBusqueda;               // cambia con cada búsqueda (la que quedó vieja no entra sola)
 // en la sala cada laptop se muestra con el final de su IP (ya no se pide nombre)
 fun string nombreLaptop()
 {
@@ -771,6 +773,20 @@ fun void ventanaCentral(string titulo, float ancho, float alto)
 fun void accionTocarSolo() { 0 => red.modo; irA(1); }
 fun void accionCrearSala() { 0 => pidiendoIp; red.crearSala("Anfitrión", miIp); irA(1); }
 fun void accionUnirse(string ip) { 0 => pidiendoIp; red.unirse(nombreLaptop(), miIp, ip); irA(1); }
+// "Unirse a sala": busca anfitriones en la red; si hay uno solo, entra solo
+fun void accionBuscar()
+{
+    1 => pidiendoIp;
+    idBusqueda++;
+    if (red.buscarSalas(miIp)) spork ~ entrarSiHayUna(idBusqueda);
+    else 1 => verIpManual;
+}
+fun void entrarSiHayUna(int id)
+{
+    100::ms => now;
+    while (red.buscando) 50::ms => now;
+    if (id == idBusqueda && pidiendoIp && pantalla == 0 && red.salasIp.size() == 1) accionUnirse(red.salasIp[0]);
+}
 fun void accionTocar()
 {
     if (red.modo == 0 && empezarEnRed.val()) irSeccion2();
@@ -787,7 +803,7 @@ fun void infoAnfitrion()
 
 fun void pantallaInicio()
 {
-    ventanaCentral("The World Looks White / The World Looks Red", 440, pidiendoIp ? 400 : 340);
+    ventanaCentral("The World Looks White / The World Looks Red", 440, pidiendoIp ? 430 + 42 * red.salasIp.size() + 40 * verIpManual : 340);
     UI.separatorText("Practicar");
     if (UI.button("Tocar solo", @(-1, 44))) accionTocarSolo();
     UI.spacing();
@@ -798,16 +814,39 @@ fun void pantallaInicio()
     UI.spacing();
     if (!pidiendoIp)
     {
-        if (UI.button("Unirse a sala", @(-1, 44))) 1 => pidiendoIp;
+        if (UI.button("Unirse a sala", @(-1, 44))) accionBuscar();
     }
     else
     {
-        UI.text("IP del anfitrión (sale en su pantalla):");
-        UI.setNextItemWidth(-1);
-        UI.inputText("##iphost", ipHost);
-        if (UI.button("Entrar", @(200, 36))) accionUnirse(ipHost.val());
-        UI.sameLine();
-        if (UI.button("Cancelar", @(-1, 36))) 0 => pidiendoIp;
+        if (red.buscando) UI.text("Buscando salas en esta red...");
+        else if (red.salasIp.size() == 0)
+            UI.textWrapped("No encontré ninguna sala. Revisa que el anfitrión ya haya apretado \"Crear sala\" y que estén en la misma Wi-Fi.");
+        else UI.text("Elige la sala:");
+        for (0 => int i; i < red.salasIp.size(); i++)
+        {
+            red.salasCuantos[i] => int n;
+            if (UI.button("Entrar a la sala de " + red.salasIp[i] + "  (" + n + (n == 1 ? " laptop)" : " laptops)"), @(-1, 36)))
+                accionUnirse(red.salasIp[i]);
+        }
+        if (!red.buscando)
+        {
+            if (UI.button("Buscar otra vez", @(200, 36))) accionBuscar();
+            UI.sameLine();
+        }
+        if (UI.button("Cancelar", @(-1, 36))) { 0 => pidiendoIp; 0 => verIpManual; idBusqueda++; }
+        UI.spacing();
+        if (!verIpManual)
+        {
+            if (UI.button("Escribir la IP a mano", @(-1, 30))) 1 => verIpManual;
+        }
+        else
+        {
+            UI.text("IP del anfitrión (sale en su pantalla):");
+            UI.setNextItemWidth(-90);
+            UI.inputText("##iphost", ipHost);
+            UI.sameLine();
+            if (UI.button("Entrar##manual", @(-1, 0))) accionUnirse(ipHost.val());
+        }
     }
     UI.end();
 }
@@ -1739,6 +1778,23 @@ fun void pruebaFlujoInv()
     <<< "FLUJO invitado: reloj", red.textoReloj() >>>;
     1::second => now; GWindow.close();
 }
+// invitado que NO escribe IP: aprieta "Unirse a sala" y la app encuentra sola al anfitrión
+//   chuck app.ck:IP:prueba_flujo_host   y   chuck app.ck:IP:prueba_auto_inv   (IP = 127.0.0.1 o la de la Wi-Fi)
+fun void pruebaAutoInv()
+{
+    500::ms => now;
+    now => time t0;
+    accionBuscar(); flujo("invitado", "apretó Unirse a sala (sin escribir IP)");
+    while (!red.conectado && now - t0 < 8::second) 50::ms => now;
+    if (!red.conectado) { <<< "FLUJO invitado: FALLÓ, no encontró la sala. Salas:", red.salasIp.size() >>>; GWindow.close(); return; }
+    flujo("invitado", "entró solo a la sala de " + red.ipAnfitrion + " en " + ((now - t0) / ms) + " ms; ve: " + red.resumen());
+    0 => instSeccion1.val; 7 => instSeccion2.val; accionTocar();
+    while (!reproduciendo) 50::ms => now; flujo("invitado", "partió con el anfitrión");
+    while (reproduciendo) 50::ms => now; flujo("invitado", "se detuvo con el anfitrión");
+    <<< "FLUJO invitado: reloj", red.textoReloj() >>>;
+    1::second => now; GWindow.close();
+}
+if (me.args() > 1 && me.arg(1) == "prueba_auto_inv") spork ~ pruebaAutoInv();
 if (me.args() > 1 && me.arg(1) == "prueba_flujo_host") spork ~ pruebaFlujoHost();
 if (me.args() > 1 && me.arg(1) == "prueba_flujo_inv") spork ~ pruebaFlujoInv();
 // prueba de la sala con dos copias de la app en este computador (127.0.0.1):
