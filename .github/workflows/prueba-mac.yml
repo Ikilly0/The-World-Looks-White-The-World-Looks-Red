@@ -1,0 +1,102 @@
+# Prueba la app en un Mac real de GitHub (macOS, Apple Silicon) con el instalador oficial de ChucK.
+# Pedido de Álvaro (2026-12-09): la app tiene que funcionar en macOS para la orquesta.
+# Se ejecuta al subir cambios de la app o a mano (pestaña Actions → "Prueba en Mac" → Run workflow).
+name: Prueba en Mac
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app.ck"
+      - "lib/**"
+      - "partituras/**"
+      - "muestras/**"
+      - "pruebas/**"
+      - "tocar.command"
+      - ".github/workflows/prueba-mac.yml"
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar ChucK 1.5.5.9 (instalador oficial para Mac, trae ChuGL)
+        run: |
+          curl -sL -o chuck.pkg https://chuck.stanford.edu/release/files/exe/chuck-1.5.5.9.pkg
+          sudo installer -pkg chuck.pkg -target /
+          which chuck
+          chuck --version 2>&1 | head -3
+          sw_vers
+          uname -m
+          echo "--- chugins (ChuGL y Overdrive tienen que estar)"
+          chuck --chugin-probe 2>&1 | grep -i -E "chugl|overdrive|loaded|error" | head -20
+
+      - name: Lanzador tocar.command
+        run: |
+          test -x tocar.command && echo "OK: tocar.command tiene permiso de ejecución"
+          bash -n tocar.command && echo "OK: tocar.command no tiene errores de bash"
+          file tocar.command
+          echo "IP que encontraría: $(ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 127.0.0.1)"
+
+      - name: Modo juego (partituras y lib/juego.ck)
+        run: chuck --silent pruebas/prueba_dificultad.ck:0 2>&1 | sed 's/"//g'
+
+      - name: Obra completa sin ventana (todos los instrumentos y muestras)
+        run: |
+          chuck --silent pruebas/prueba_ejemplo.ck 2>&1 | tail -5
+          ls -la pruebas/prueba_ejemplo.wav
+          python3 -m pip install --quiet --break-system-packages numpy soundfile || python3 -m pip install --quiet numpy soundfile
+          python3 - <<'EOF'
+          import soundfile as sf, numpy as np
+          x, sr = sf.read("pruebas/prueba_ejemplo.wav", dtype="float32")
+          a = np.abs(x).max(1)
+          db = lambda v: 20 * np.log10(v + 1e-12)
+          print(f"obra: {len(x)/sr/60:.2f} min, {sr} Hz | pico {db(a.max()):.1f} dB | muestras sobre 0,99: {(a > 0.99).sum()}")
+          for etq, a0, b0 in [("White", 0, 155), ("Red", 155, len(x) / sr)]:
+              s = x[int(a0 * sr):int(b0 * sr)]
+              print(f"{etq}: RMS {db(np.sqrt((s ** 2).mean())):.1f} dB, pico {db(np.abs(s).max()):.1f} dB")
+          # que no haya silencios largos raros en Red (algún instrumento que no cargó)
+          r = x[int(155 * sr):].mean(1); v = [db(np.sqrt((r[i:i + sr] ** 2).mean())) for i in range(0, len(r) - sr, sr)]
+          print("segundos de Red bajo -50 dB:", sum(1 for e in v if e < -50), "de", len(v))
+          EOF
+          afconvert -f m4af -d aac -b 192000 pruebas/prueba_ejemplo.wav obra_mac.m4a
+
+      - name: App con ventana - recorre todas las pantallas (puede fallar si el Mac de GitHub no tiene pantalla)
+        continue-on-error: true
+        run: |
+          perl -e 'alarm 180; exec @ARGV' chuck --bufsize:256 app.ck:127.0.0.1:prueba_elegir > app_elegir.txt 2>&1; echo "terminó con código $?"
+          tail -40 app_elegir.txt
+          grep -q "PRUEBA_ELEGIR fin" app_elegir.txt && echo "OK: la app abrió y recorrió todas las pantallas"
+
+      - name: App con ventana - toca cada instrumento de Red con la guía
+        continue-on-error: true
+        run: |
+          perl -e 'alarm 240; exec @ARGV' chuck --bufsize:256 app.ck:127.0.0.1:prueba_todo > app_todo.txt 2>&1; echo "terminó con código $?"
+          grep -E "PRUEBA|rror" app_todo.txt | tail -20
+          for f in pruebas/app_todo_*.wav; do [ -f "$f" ] && afinfo "$f" | grep -i duration; done
+
+      - name: Sala - reloj común con dos procesos (tiempo real)
+        continue-on-error: true
+        run: |
+          perl -e 'alarm 70; exec @ARGV' chuck pruebas/prueba_sincro.ck:host > sala_host.txt 2>&1 &
+          sleep 1
+          perl -e 'alarm 70; exec @ARGV' chuck pruebas/prueba_sincro.ck:invitado > sala_inv.txt 2>&1; echo "terminó con código $?"
+          wait
+          cat sala_host.txt | tail -5
+          grep -E "INV:|INV t (1|9|18|19|25|26|34|35)\.0" sala_inv.txt | head -40
+
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-mac
+          path: |
+            obra_mac.m4a
+            app_elegir.txt
+            app_todo.txt
+            sala_host.txt
+            sala_inv.txt
+          if-no-files-found: ignore
