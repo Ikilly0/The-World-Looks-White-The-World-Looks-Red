@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>Orquesta TWLR</string>
+	<key>CFBundleDisplayName</key><string>Orquesta TWLR</string>
+	<key>CFBundleIdentifier</key><string>cl.uc.orquestalaptops.twlr</string>
+	<key>CFBundleExecutable</key><string>Orquesta</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>11.0</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSLocalNetworkUsageDescription</key><string>Para encontrar la sala y tocar junto a los otros laptops por Wi-Fi.</string>
+</dict>
+</plist>

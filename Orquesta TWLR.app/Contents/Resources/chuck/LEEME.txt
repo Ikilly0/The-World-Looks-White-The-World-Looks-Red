@@ -1,0 +1,5 @@
+ChucK y ChuGL 1.5.5.9 (Stanford CCRMA, https://chuck.stanford.edu), copiados sin cambios del instalador
+oficial para macOS (chuck-1.5.5.9.pkg, binarios universales Intel + Apple Silicon).
+Van aquí para que la app abra sin instalar nada. Código fuente y licencias:
+  https://github.com/ccrma/chuck
+  https://github.com/ccrma/chugl

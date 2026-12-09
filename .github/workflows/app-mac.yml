@@ -1,0 +1,94 @@
+# Prueba "Orquesta TWLR.app" en un Mac real de GitHub: clonar y abrir, SIN instalar ChucK
+# (la .app trae ChucK + ChuGL adentro). Pedido de Álvaro (2026-12-09): "llegar y clonar y correr".
+# Prueba también la sala automática (el invitado encuentra solo al anfitrión, sin escribir IP).
+name: App de Mac
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Orquesta TWLR.app/**"
+      - "app.ck"
+      - "lib/**"
+      - ".github/workflows/app-mac.yml"
+
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mac sin ChucK instalado
+        run: |
+          sw_vers; uname -m
+          if command -v chuck; then echo "ERROR: este Mac ya tiene chuck"; exit 1; fi
+          echo "OK: no hay chuck instalado"
+
+      - name: La .app está completa (permisos y binarios)
+        run: |
+          A="Orquesta TWLR.app/Contents"
+          test -x "$A/MacOS/Orquesta" && echo "OK: lanzador ejecutable"
+          test -x "$A/Resources/chuck/chuck" && echo "OK: chuck ejecutable"
+          plutil -lint "$A/Info.plist"
+          file "$A/Resources/chuck/chuck" "$A/Resources/chuck/chugins/ChuGL.chug"
+          codesign -dv "$A/Resources/chuck/chuck" 2>&1 | grep -E "Authority|TeamIdentifier" | head -3 || true
+          "$A/Resources/chuck/chuck" --version 2>&1 | head -2
+          "$A/Resources/chuck/chuck" --chugin-path:"$A/Resources/chuck/chugins" --chugin-probe 2>&1 | grep -i chugl
+
+      # como lo hará la gente: la carpeta movida dentro de "Obras" (con espacios en el nombre) y abierta con doble clic
+      - name: Copiar a ~/Obras/The World Looks Red (como en los laptops)
+        run: |
+          mkdir -p "$HOME/Obras"
+          cp -Rp "$GITHUB_WORKSPACE" "$HOME/Obras/The World Looks Red"
+          ls "$HOME/Obras/The World Looks Red" | head -20
+
+      - name: Doble clic en la .app (open) - recorre todas las pantallas
+        run: |
+          APP="$HOME/Obras/The World Looks Red/Orquesta TWLR.app"
+          LOG="$HOME/Library/Logs/Orquesta TWLR.log"
+          perl -e 'alarm 200; exec @ARGV' open -W -n "$APP" --args prueba_elegir; echo "open terminó con código $?"
+          sleep 1
+          head -3 "$LOG"; grep -E "PRUEBA_ELEGIR|rror" "$LOG" | tail -15
+          grep -q "PRUEBA_ELEGIR fin" "$LOG" && echo "OK: la .app abrió sin ChucK instalado y recorrió todas las pantallas"
+
+      - name: Alias de la .app en otra carpeta (para el Dock o la carpeta Obras)
+        run: |
+          APP="$HOME/Obras/The World Looks Red/Orquesta TWLR.app"
+          LOG="$HOME/Library/Logs/Orquesta TWLR.log"
+          osascript -e "tell application \"Finder\" to make new alias file at (POSIX file \"$HOME/Obras\" as alias) to (POSIX file \"$APP\" as alias)" || true
+          ls -la "$HOME/Obras"
+          ALIAS="$(ls -d "$HOME/Obras/"Orquesta* 2>/dev/null | head -1)"
+          rm -f "$LOG"
+          [ -n "$ALIAS" ] && perl -e 'alarm 200; exec @ARGV' open -W -n "$ALIAS" --args prueba_elegir; echo "open terminó con código $?"
+          sleep 1
+          grep -q "PRUEBA_ELEGIR fin" "$LOG" && echo "OK: el alias abre la app"
+
+      - name: Sala automática - el invitado entra sin escribir la IP
+        working-directory: /tmp
+        run: |
+          A="$HOME/Obras/The World Looks Red"
+          CK="$A/Orquesta TWLR.app/Contents/Resources/chuck"
+          IP="$(ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 127.0.0.1)"
+          echo "IP: $IP"
+          cd "$A"
+          for ip in 127.0.0.1 "$IP"; do
+            echo "===== con IP $ip"
+            perl -e 'alarm 90; exec @ARGV' "$CK/chuck" --chugin-path:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_flujo_host" > /tmp/host.txt 2>&1 &
+            sleep 4
+            perl -e 'alarm 80; exec @ARGV' "$CK/chuck" --chugin-path:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_auto_inv" > /tmp/inv.txt 2>&1
+            wait
+            grep -E "FLUJO|rror" /tmp/inv.txt | head -12
+            grep -E "FLUJO|rror" /tmp/host.txt | head -4
+            grep -q "entró solo" /tmp/inv.txt && echo "OK: entró sola a la sala ($ip)"
+          done
+
+      - name: Con ChucK ya instalado en el Mac (no choca con el de la .app)
+        run: |
+          curl -sL -o chuck.pkg https://chuck.stanford.edu/release/files/exe/chuck-1.5.5.9.pkg
+          sudo installer -pkg chuck.pkg -target / > /dev/null
+          LOG="$HOME/Library/Logs/Orquesta TWLR.log"
+          perl -e 'alarm 200; exec @ARGV' open -W -n "$HOME/Obras/The World Looks Red/Orquesta TWLR.app" --args prueba_elegir; echo "open terminó con código $?"
+          sleep 1
+          grep -E "PRUEBA_ELEGIR fin|rror|already|ya " "$LOG" | tail -8
+          grep -q "PRUEBA_ELEGIR fin" "$LOG" && echo "OK: abre igual con ChucK instalado"
