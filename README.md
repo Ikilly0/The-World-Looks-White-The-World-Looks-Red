@@ -45,6 +45,7 @@ Si algo falla, el registro queda en `~/Library/Logs/Orquesta TWLR.log`.
      - **Violín (trémolo)** y **Synth 1** (plano): tecla `1` / `2` para la nota; con el mouse o trackpad en la zona
        izquierda (sin hacer clic), de izquierda a derecha sube la intensidad y de arriba hacia abajo baja el pitch.
      - **Zumbido** (plano): arrastra el mouse o el trackpad hacia arriba para que crezca y hacia abajo para apagarlo.
+   - **Ninguno** (en White o en Red): esa sección no la tocas; ves el reloj y la app te pasa sola a la otra.
    - **Sección 2 (Red):** Órgano, Violín, Piano, Cello, Guitarra, Batería, Synth (vibrato) y Bajo, en modo juego:
      suena la parte completa, pero tú tocas una versión simplificada (un acorde o una frase es una sola tecla; los
      pasajes largos, dos teclas juntas). La **batería** es la original de la canción, de a 2 compases por bloque
@@ -54,6 +55,9 @@ Si algo falla, el registro queda en `~/Library/Logs/Orquesta TWLR.log`.
    - **No hace falta ser exacto:** cada bloque suena en su segundo justo de la canción aunque lo aprietes un poco
      antes o después. Si lo aprietas tarde, lo que todavía debía sonar entra a tiempo.
 3. **Empezar:** en una sala, solo el anfitrión da *Empezar* y todos parten a la vez, con cuenta regresiva.
+   El anfitrión tiene además un **volumen para cada laptop** (en el panel de la sala): le llega a cada una al tiro.
+   Si alguien sale de la sala (*Volver al inicio*) o se le cierra la app, aprieta *Unirse a sala* y vuelve solo,
+   aunque la canción ya vaya andando: entra donde va el anfitrión.
    Tocando solo puedes usar *Empezar directo en Red* o *Saltar a Red*.
 
 Para cerrar la app: botón **Salir**, arriba a la derecha.
