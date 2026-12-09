@@ -34,7 +34,7 @@ jobs:
           file "$A/Resources/chuck/chuck" "$A/Resources/chuck/chugins/ChuGL.chug"
           codesign -dv "$A/Resources/chuck/chuck" 2>&1 | grep -E "Authority|TeamIdentifier" | head -3 || true
           "$A/Resources/chuck/chuck" --version 2>&1 | head -2
-          "$A/Resources/chuck/chuck" --chugin-path:"$A/Resources/chuck/chugins" --chugin-probe 2>&1 | grep -i chugl
+          "$A/Resources/chuck/chuck" --chugin-path-system:"$A/Resources/chuck/chugins" --chugin-probe 2>&1 | grep -i chugl
 
       # como lo hará la gente: la carpeta movida dentro de "Obras" (con espacios en el nombre) y abierta con doble clic
       - name: Copiar a ~/Obras/The World Looks Red (como en los laptops)
@@ -81,9 +81,9 @@ jobs:
           cd "$A"
           for ip in 127.0.0.1 "$IP"; do
             echo "===== con IP $ip"
-            perl -e 'alarm 90; exec @ARGV' "$CK/chuck" --chugin-path:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_flujo_host" > /tmp/host.txt 2>&1 &
+            perl -e 'alarm 90; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_flujo_host" > /tmp/host.txt 2>&1 &
             sleep 4
-            perl -e 'alarm 80; exec @ARGV' "$CK/chuck" --chugin-path:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_auto_inv" > /tmp/inv.txt 2>&1
+            perl -e 'alarm 80; exec @ARGV' "$CK/chuck" --chugin-path-system:"$CK/chugins" --bufsize:256 "app.ck:$ip:prueba_auto_inv" > /tmp/inv.txt 2>&1
             wait
             grep -E "FLUJO|rror" /tmp/inv.txt | head -12
             grep -E "FLUJO|rror" /tmp/host.txt | head -4

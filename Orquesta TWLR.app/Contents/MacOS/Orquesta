@@ -20,7 +20,7 @@ fi
 CHUCK="$RES/chuck/chuck"
 EXTRA=()
 if [ -x "$CHUCK" ]; then
-  EXTRA=("--chugin-path:$RES/chuck/chugins")
+  EXTRA=("--chugin-path-system:$RES/chuck/chugins")
 else
   CHUCK="$(command -v chuck)"
   for c in /usr/local/bin/chuck /opt/homebrew/bin/chuck; do [ -z "$CHUCK" ] && [ -x "$c" ] && CHUCK="$c"; done
