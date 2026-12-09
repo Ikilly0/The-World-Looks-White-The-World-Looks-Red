@@ -105,7 +105,7 @@ public class Zumbido
             }
             else
             {
-                0.25 => respaldo.gain;
+                0.08 => respaldo.gain;   // mismo nivel (RMS) que el zumbido grabado (bucle.wav x 0,2857); con 0,25 era 10 dB más fuerte y White saturaba sin las muestras
                 actual * actual => voz.gain;
             }
             1::ms => now;

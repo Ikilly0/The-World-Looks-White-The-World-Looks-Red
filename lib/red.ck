@@ -174,8 +174,11 @@ public class Red
         if (rtt < 0 || rtt > 1.0) return;                     // respuesta vieja o rara
         // la hora del anfitrión AHORA = la que mandó + la mitad del viaje
         obraHost + rtt / 2 => float obraHostAhora;
+        (corriendo && hostCorre ? obraHostAhora - obra() : 0.0) => float eNueva;
+        // si esta medición dice algo muy distinto a las guardadas, el reloj cambió de golpe: las viejas ya no sirven
+        if (nMed > 0 && Math.fabs(eNueva - errs[(nMed - 1) % 8]) > 0.05) 0 => nMed;
         rtt => rtts[nMed % 8];
-        (corriendo && hostCorre ? obraHostAhora - obra() : 0.0) => errs[nMed % 8];
+        eNueva => errs[nMed % 8];
         nMed++;
         // la ida y vuelta más corta de las últimas 8 es la más confiable
         Math.min(nMed, 8) $ int => int m;
