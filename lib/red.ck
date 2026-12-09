@@ -117,10 +117,15 @@ public class Red
                 {
                     o.dest(prefijo + i, PUERTO_ANFITRION);
                     o.start("/sala/buscar").add(miIp).send();
-                    if (i % 32 == 0) 1::ms => now;     // sin trabar la app
+                    if (i % 16 == 0)
+                    {
+                        1::ms => now;                  // sin trabar la app (y deja llegar las respuestas)
+                        if (salasIp.size() > 0) break; // ya respondió una sala: no hace falta seguir (en Mac cada envío tarda)
+                    }
                 }
             }
-            ENTRE_RONDAS => now;
+            ENTRE_RONDAS => now;                       // espera las respuestas (y por si hay otra sala)
+            if (salasIp.size() > 0) break;
         }
         if (salasIp.size() == 0) "No encontré ninguna sala en esta red." => estado;
         else "Salas encontradas: " + salasIp.size() => estado;

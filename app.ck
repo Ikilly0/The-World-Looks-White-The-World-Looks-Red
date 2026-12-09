@@ -1785,8 +1785,8 @@ fun void pruebaAutoInv()
     500::ms => now;
     now => time t0;
     accionBuscar(); flujo("invitado", "apretó Unirse a sala (sin escribir IP)");
-    while (!red.conectado && now - t0 < 8::second) 50::ms => now;
-    if (!red.conectado) { <<< "FLUJO invitado: FALLÓ, no encontró la sala. Salas:", red.salasIp.size() >>>; GWindow.close(); return; }
+    while (!red.conectado && now - t0 < 20::second) 50::ms => now;
+    if (!red.conectado) { <<< "FLUJO invitado: FALLÓ, no entró. Salas:", red.salasIp.size(), "buscando", red.buscando, "modo", red.modo, red.estado >>>; GWindow.close(); return; }
     flujo("invitado", "entró solo a la sala de " + red.ipAnfitrion + " en " + ((now - t0) / ms) + " ms; ve: " + red.resumen());
     0 => instSeccion1.val; 7 => instSeccion2.val; accionTocar();
     while (!reproduciendo) 50::ms => now; flujo("invitado", "partió con el anfitrión");
