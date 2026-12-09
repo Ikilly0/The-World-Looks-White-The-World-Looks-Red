@@ -31,8 +31,8 @@ jobs:
           chuck --version 2>&1 | head -3
           sw_vers
           uname -m
-          echo "--- chugins (ChuGL y Overdrive tienen que estar)"
-          chuck --chugin-probe 2>&1 | grep -i -E "chugl|overdrive|loaded|error" | head -20
+          echo "--- chugins que trae el instalador (la app solo necesita ChuGL)"
+          chuck --chugin-probe 2>&1 | grep -i -E ".chug" | head -40
 
       - name: Lanzador tocar.command
         run: |
