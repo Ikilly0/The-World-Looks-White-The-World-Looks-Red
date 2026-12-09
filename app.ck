@@ -575,6 +575,8 @@ fun void elegirInstrumento(int k)
     Math.min(juego.grupos(), MAX_GRUPOS) $ int => nGrupos;
     for (0 => int g; g < MAX_GRUPOS; g++) { cabeza[g].sca(@(0, 0, 1)); cola[g].sca(@(0, 0, 1)); comboTexto[g].sca(@(0, 0, 0)); 0 => estado[g]; }
     -1.0 => anchoIzqArmado;
+    // si la canción ya va andando (sala que partió mientras se elegía), lo que ya pasó no cuenta como perdido
+    if (reproduciendo) for (0 => int g; g < nGrupos; g++) if (juego.gIni[g] + tarde(g) < tiempoCancion()) 3 => estado[g];
     <<< NOMBRE_INST[k], ":", nNotas, "notas ->", nGrupos, "presiones" >>>;
 }
 
@@ -765,16 +767,34 @@ fun void ventanaCentral(string titulo, float ancho, float alto)
     UI.begin(titulo, null, UI_WindowFlags.NoResize | UI_WindowFlags.NoMove | UI_WindowFlags.NoCollapse);
 }
 
+// ---- lo que hace cada botón de la sala (lo usan las pantallas y las pruebas de flujo) ----
+fun void accionTocarSolo() { 0 => red.modo; irA(1); }
+fun void accionCrearSala() { 0 => pidiendoIp; red.crearSala("Anfitrión", miIp); irA(1); }
+fun void accionUnirse(string ip) { 0 => pidiendoIp; red.unirse(nombreLaptop(), miIp, ip); irA(1); }
+fun void accionTocar()
+{
+    if (red.modo == 0 && empezarEnRed.val()) irSeccion2();
+    else irSeccion1();
+}
+fun void accionEmpezar() { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); }
+fun void accionDetener() { if (red.modo == 1) red.darDetener(); else detenerLocal(); }
+fun void accionVolverInicio() { red.salir(); irA(0); }
+// al anfitrión, mientras toca: su IP y cuántos hay (para quien llegue tarde)
+fun void infoAnfitrion()
+{
+    if (red.modo == 1) UI.textWrapped("Sala: " + red.cuantos() + (red.cuantos() == 1 ? " laptop" : " laptops") + " · tu IP " + miIp);
+}
+
 fun void pantallaInicio()
 {
     ventanaCentral("The World Looks White / The World Looks Red", 440, pidiendoIp ? 400 : 340);
     UI.separatorText("Practicar");
-    if (UI.button("Tocar solo", @(-1, 44))) { 0 => red.modo; irA(1); }
+    if (UI.button("Tocar solo", @(-1, 44))) accionTocarSolo();
     UI.spacing();
     if (UI.button("Ejemplo de obra", @(-1, 44))) { irA(5); ejemplo.tocar(0.0); }
     UI.spacing(); UI.spacing();
     UI.separatorText("Tocar en red");
-    if (UI.button("Crear sala", @(-1, 44))) { 0 => pidiendoIp; red.crearSala("Anfitrión", miIp); irA(1); }
+    if (UI.button("Crear sala", @(-1, 44))) accionCrearSala();
     UI.spacing();
     if (!pidiendoIp)
     {
@@ -785,7 +805,7 @@ fun void pantallaInicio()
         UI.text("IP del anfitrión (sale en su pantalla):");
         UI.setNextItemWidth(-1);
         UI.inputText("##iphost", ipHost);
-        if (UI.button("Entrar", @(200, 36))) { 0 => pidiendoIp; red.unirse(nombreLaptop(), miIp, ipHost.val()); irA(1); }
+        if (UI.button("Entrar", @(200, 36))) accionUnirse(ipHost.val());
         UI.sameLine();
         if (UI.button("Cancelar", @(-1, 36))) 0 => pidiendoIp;
     }
@@ -947,17 +967,13 @@ fun void pantallaElegir()
         UI.endTable();
     }
     UI.spacing(); UI.spacing();
-    if (UI.button("Tocar  -  The World Looks White / The World Looks Red", @(-1, 56)))
-    {
-        if (red.modo == 0 && empezarEnRed.val()) irSeccion2();
-        else irSeccion1();
-    }
+    if (UI.button("Tocar  -  The World Looks White / The World Looks Red", @(-1, 56))) accionTocar();
     if (red.modo == 0) UI.checkbox("Empezar directo en Red (para practicar)", empezarEnRed);
     UI.textWrapped("En los instrumentos con notas: bloques que caen; aprietas la tecla de cada bloque y la app toca el acorde, el arpegio o el ritmo completo.");
     UI.spacing();
     panelSala();
     UI.spacing();
-    if (UI.button("Volver al inicio", @(-1, 30))) { red.salir(); irA(0); }
+    if (UI.button("Volver al inicio", @(-1, 30))) accionVolverInicio();
     UI.end();
 }
 
@@ -1125,8 +1141,9 @@ fun void pantallaOrgano()
     }
     else
     {
-        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
-        else { if (UI.button("Detener", @(-1, 40))) { if (red.modo == 1) red.darDetener(); else detenerLocal(); } }
+        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) accionEmpezar(); }
+        else { if (UI.button("Detener", @(-1, 40))) accionDetener(); }
+        infoAnfitrion();
     }
     tiempoCancion() => float t;
     UI.progressBar(Math.max(0.0, Math.min(1.0, t / Math.max(1.0, largoSeccion()))), @(-1, 0), reloj(t) + " / " + reloj(largoSeccion()));
@@ -1181,8 +1198,9 @@ fun void pantallaZumbido()
     }
     else
     {
-        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
-        else { if (UI.button("Detener", @(-1, 40))) { if (red.modo == 1) red.darDetener(); else detenerLocal(); } }
+        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) accionEmpezar(); }
+        else { if (UI.button("Detener", @(-1, 40))) accionDetener(); }
+        infoAnfitrion();
     }
     tiempoCancion() => float tz;
     UI.progressBar(Math.max(0.0, Math.min(1.0, tz / LARGO_WHITE)), @(-1, 0), reloj(tz) + " / " + reloj(LARGO_WHITE));
@@ -1216,8 +1234,9 @@ fun void pantallaViolin()
     }
     else
     {
-        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
-        else { if (UI.button("Detener", @(-1, 40))) { if (red.modo == 1) red.darDetener(); else detenerLocal(); } }
+        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) accionEmpezar(); }
+        else { if (UI.button("Detener", @(-1, 40))) accionDetener(); }
+        infoAnfitrion();
     }
     tiempoCancion() => float tv;
     UI.progressBar(Math.max(0.0, Math.min(1.0, tv / LARGO_WHITE)), @(-1, 0), reloj(tv) + " / " + reloj(LARGO_WHITE));
@@ -1365,8 +1384,9 @@ fun void pantallaSynth()
     }
     else
     {
-        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) { if (red.modo == 1) red.darEmpezar(); else empezarLocal(); } }
-        else { if (UI.button("Detener", @(-1, 40))) { if (red.modo == 1) red.darDetener(); else detenerLocal(); } }
+        if (!reproduciendo) { if (UI.button("Empezar", @(-1, 40))) accionEmpezar(); }
+        else { if (UI.button("Detener", @(-1, 40))) accionDetener(); }
+        infoAnfitrion();
     }
     tiempoCancion() => float tv;
     partOrgano.largo => float largoRed;
@@ -1678,6 +1698,49 @@ fun void pruebaObra()
     GWindow.close();
 }
 if (me.args() > 1 && me.arg(1) == "prueba_obra") spork ~ pruebaObra();
+// FLUJO DE LA SALA como lo hace una persona (cada paso llama a la misma función que su botón):
+//   chuck app.ck:127.0.0.1:prueba_flujo_host   y   chuck app.ck:127.0.0.1:prueba_flujo_inv
+fun void flujo(string quien, string que) { <<< "FLUJO", quien, que, "| pantalla", pantalla, "sonando", reproduciendo, "obra", obraActual(), "sala", red.cuantos(), "|", red.estado >>>; }
+fun void pruebaFlujoHost()
+{
+    500::ms => now;
+    accionCrearSala(); flujo("anfitrión", "apretó Crear sala");
+    0 => instSeccion1.val; 5 => instSeccion2.val; accionTocar(); flujo("anfitrión", "eligió caja + batería y apretó Tocar");
+    while (red.cuantos() < 2) 100::ms => now;
+    flujo("anfitrión", "ve al invitado en la sala: " + red.resumen());
+    1::second => now;
+    accionEmpezar(); 1200::ms => now; flujo("anfitrión", "apretó Empezar (el invitado todavía está eligiendo)");
+    10::second => now; flujo("anfitrión", "a los 10 s");
+    accionDetener(); 2::second => now; flujo("anfitrión", "apretó Detener");
+    accionEmpezar(); 1200::ms => now; flujo("anfitrión", "apretó Empezar otra vez");
+    6::second => now; flujo("anfitrión", "a los 6 s");
+    accionDetener(); 1::second => now; flujo("anfitrión", "apretó Detener (fin)");
+    2::second => now; GWindow.close();
+}
+fun void pruebaFlujoInv()
+{
+    500::ms => now;
+    1 => pidiendoIp; "10.255.255.1" => ipHost.val; accionUnirse(ipHost.val()); flujo("invitado", "escribió una IP equivocada y apretó Entrar");
+    3::second => now; flujo("invitado", "a los 3 s con la IP equivocada");
+    accionVolverInicio(); flujo("invitado", "apretó Volver al inicio");
+    1 => pidiendoIp; "127.0.0.1" => ipHost.val; accionUnirse(ipHost.val()); flujo("invitado", "escribió la IP correcta y apretó Entrar");
+    while (!red.conectado) 50::ms => now;
+    flujo("invitado", "conectado; ve: " + red.resumen());
+    0 => instSeccion1.val; 7 => instSeccion2.val;
+    while (!reproduciendo) 50::ms => now;
+    flujo("invitado", "le llegó Empezar mientras elegía (pantalla 1)");
+    4::second => now;
+    accionTocar(); 300::ms => now; flujo("invitado", "apretó Tocar 4 s tarde (caja + bajo)");
+    0 => int pasados; for (0 => int k; k < nGrupos; k++) if (estado[k] == 3) pasados++;
+    <<< "FLUJO invitado: bloques que ya habían pasado (no cuentan como perdidos):", pasados, "| perdidos", perdidos >>>;
+    while (reproduciendo) 50::ms => now; flujo("invitado", "se detuvo con el anfitrión");
+    while (!reproduciendo) 50::ms => now; flujo("invitado", "partió otra vez con el anfitrión");
+    while (reproduciendo) 50::ms => now; flujo("invitado", "se detuvo con el anfitrión (fin)");
+    <<< "FLUJO invitado: reloj", red.textoReloj() >>>;
+    1::second => now; GWindow.close();
+}
+if (me.args() > 1 && me.arg(1) == "prueba_flujo_host") spork ~ pruebaFlujoHost();
+if (me.args() > 1 && me.arg(1) == "prueba_flujo_inv") spork ~ pruebaFlujoInv();
 // prueba de la sala con dos copias de la app en este computador (127.0.0.1):
 //   chuck app.ck:127.0.0.1:prueba_sala_host   y   chuck app.ck:127.0.0.1:prueba_sala_inv
 // El anfitrión toca caja (White) y batería (Red); el invitado caja y bajo, los dos con la guía. El anfitrión empieza,

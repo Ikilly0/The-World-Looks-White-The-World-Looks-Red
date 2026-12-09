@@ -52,45 +52,62 @@ public class Red
     // (se piden varias seguidas: una respuesta vieja que llega justo al empezar o detener no debe confundir)
     fun float obra() { return (now - ancla) / second; }
 
-    OscIn entrada;
-    OscMsg msg;
+    // una entrada por rol, abierta una sola vez: si alguien vuelve al inicio y crea o se une de nuevo
+    // (o reintenta con otra IP), no se duplican los que escuchan ni se mezclan los mensajes
+    OscIn entradaHost; OscIn entradaInv;
+    OscMsg msg; OscMsg msgInv;
+    0 => int escuchandoHost; 0 => int escuchandoInv; 0 => int preguntando; 0 => int saludando;
 
     // ---------------------------------------------------------------
     fun void crearSala(string nombre, string ip)
     {
+        if (modo == 1 && escuchandoHost) { 1 => conectado; return; }   // ya era anfitrión: la sala sigue igual
         1 => modo; nombre => miNombre; ip => miIp;
         nombres.clear(); instrumentos.clear(); ips.clear();
         nombres << nombre; instrumentos << miInstrumento; ips << "";
-        PUERTO_ANFITRION => entrada.port;
-        entrada.addAddress("/sala/unirse, s s s");
-        entrada.addAddress("/sala/instrumento, s s");
-        entrada.addAddress("/sala/salir, s");
-        entrada.addAddress("/sala/ping, s i f");
         1 => conectado;
         "Sala creada. Los demás se unen con la IP " + ip => estado;
-        spork ~ escucharAnfitrion();
+        if (!escuchandoHost)
+        {
+            PUERTO_ANFITRION => entradaHost.port;
+            entradaHost.addAddress("/sala/unirse, s s s");
+            entradaHost.addAddress("/sala/instrumento, s s");
+            entradaHost.addAddress("/sala/salir, s");
+            entradaHost.addAddress("/sala/ping, s i f");
+            1 => escuchandoHost;
+            spork ~ escucharAnfitrion();
+        }
     }
 
     fun void unirse(string nombre, string ipMia, string ipHost)
     {
+        // si ya estaba en otra sala (u otra IP), se avisa que sale y se parte de cero
+        if (modo == 2 && conectado && ipHost != ipAnfitrion) salir();
         2 => modo; nombre => miNombre; ipMia => miIp; ipHost => ipAnfitrion;
-        PUERTO_INVITADO => entrada.port;
-        entrada.addAddress("/sala/lista, s");
-        entrada.addAddress("/sala/empezar, f");
-        entrada.addAddress("/sala/detener, i");
-        entrada.addAddress("/sala/pong, i f f i");
-        now => tRef;
+        0 => conectado; -1.0 => latencia; 0 => nMed; 0 => vecesCorre; 0 => vecesParado;
+        nombres.clear(); instrumentos.clear();
         "Conectando con " + ipHost + "..." => estado;
-        spork ~ escucharInvitado();
-        spork ~ saludar();
-        spork ~ preguntarHora();
+        if (!escuchandoInv)
+        {
+            PUERTO_INVITADO => entradaInv.port;
+            entradaInv.addAddress("/sala/lista, s");
+            entradaInv.addAddress("/sala/empezar, f");
+            entradaInv.addAddress("/sala/detener, i");
+            entradaInv.addAddress("/sala/pong, i f f i");
+            now => tRef;
+            1 => escuchandoInv;
+            spork ~ escucharInvitado();
+        }
+        if (!saludando) spork ~ saludar();
+        if (!preguntando) spork ~ preguntarHora();
     }
 
     // el invitado insiste hasta que el anfitrión responde con la lista
     fun void saludar()
     {
+        1 => saludando;
         0 => int intentos;
-        while (!conectado && intentos < 20)
+        while (!conectado && intentos < 20 && modo == 2)
         {
             OscOut o;
             o.dest(ipAnfitrion, PUERTO_ANFITRION);
@@ -98,7 +115,8 @@ public class Red
             intentos++;
             500::ms => now;
         }
-        if (!conectado) "No hubo respuesta de " + ipAnfitrion + ". Revisa la IP y que estén en la misma Wi-Fi." => estado;
+        if (!conectado && modo == 2) "No hubo respuesta de " + ipAnfitrion + ". Revisa la IP y que estén en la misma Wi-Fi (vuelve al inicio para intentar de nuevo)." => estado;
+        0 => saludando;
     }
 
     fun void elegirInstrumento(string instr)
@@ -155,6 +173,7 @@ public class Red
     // ---- reloj común (invitado) ----
     fun void preguntarHora()
     {
+        1 => preguntando;
         while (modo == 2)
         {
             if (conectado)
@@ -166,6 +185,7 @@ public class Red
             }
             CADA::second => now;
         }
+        0 => preguntando;
     }
 
     fun void recibirHora(int id, float tEnvio, float obraHost, int hostCorre)
@@ -224,6 +244,8 @@ public class Red
                + (corriendo ? ", diferencia " + ((Math.fabs(errorReloj) * 1000) $ int) + " ms)" : ")");
     }
 
+    fun int cuantos() { return nombres.size(); }
+
     fun string resumen()
     {
         "" => string s;
@@ -259,9 +281,10 @@ public class Red
     {
         while (true)
         {
-            entrada => now;
-            while (entrada.recv(msg))
+            entradaHost => now;
+            while (entradaHost.recv(msg))
             {
+                if (modo != 1) continue;
                 if (msg.address == "/sala/unirse")
                 {
                     buscar(msg.getString(0)) => int i;
@@ -306,17 +329,18 @@ public class Red
     {
         while (true)
         {
-            entrada => now;
-            while (entrada.recv(msg))
+            entradaInv => now;
+            while (entradaInv.recv(msgInv))
             {
-                if (msg.address == "/sala/lista")
+                if (modo != 2) continue;
+                if (msgInv.address == "/sala/lista")
                 {
                     if (!conectado) "Conectado a la sala de " + ipAnfitrion => estado;
                     1 => conectado;
                     nombres.clear(); instrumentos.clear();
                     StringTokenizer tok;
                     tok.delims(";");
-                    tok.set(msg.getString(0));
+                    tok.set(msgInv.getString(0));
                     while (tok.more())
                     {
                         tok.next() => string par;
@@ -326,17 +350,17 @@ public class Red
                         instrumentos << par.substring(p + 1);
                     }
                 }
-                else if (msg.address == "/sala/empezar")
+                else if (msgInv.address == "/sala/empezar")
                 {
                     // el mensaje tardó ~la mitad de la ida y vuelta en llegar: se descuenta
                     (latencia > 0 ? latencia / 2 : 0.01) => float viaje;
-                    spork ~ dispararEn(Math.max(0.0, msg.getFloat(0) - viaje));
+                    spork ~ dispararEn(Math.max(0.0, msgInv.getFloat(0) - viaje));
                 }
-                else if (msg.address == "/sala/pong")
+                else if (msgInv.address == "/sala/pong")
                 {
-                    recibirHora(msg.getInt(0), msg.getFloat(1), msg.getFloat(2), msg.getInt(3));
+                    recibirHora(msgInv.getInt(0), msgInv.getFloat(1), msgInv.getFloat(2), msgInv.getInt(3));
                 }
-                else if (msg.address == "/sala/detener")
+                else if (msgInv.address == "/sala/detener")
                 {
                     detener.broadcast();
                 }
