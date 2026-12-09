@@ -3,7 +3,7 @@
 # Trae ChucK + ChuGL adentro (Contents/Resources/chuck): no hace falta instalar nada.
 # Si se quiere abrir desde otro lugar (Dock, Escritorio, carpeta Obras): usar un alias de la .app.
 AQUI="$(cd "$(dirname "$0")" && pwd)"            # .../Orquesta TWLR.app/Contents/MacOS
-RES="$AQUI/../Resources"
+RES="$(cd "$AQUI/../Resources" && pwd)"
 CARPETA="$(cd "$AQUI/../../.." && pwd)"          # la carpeta que tiene la .app, app.ck, lib, muestras...
 LOG="$HOME/Library/Logs/Orquesta TWLR.log"
 mkdir -p "$HOME/Library/Logs"
@@ -38,7 +38,7 @@ MIIP="$(ipconfig getifaddr en0 2>/dev/null)"
 
 # solo para las pruebas automáticas: open "Orquesta TWLR.app" --args prueba_elegir
 MODO=""
-case "$1" in prueba_*) MODO=":$1" ;; esac
+case "$1" in prueba_*) MODO=":$1"; EXTRA+=("--verbose:3") ;; esac
 
 { echo "=== $(date)  carpeta: $CARPETA  chuck: $CHUCK  ip: $MIIP"; } > "$LOG"
 exec "$CHUCK" "${EXTRA[@]}" --bufsize:256 "app.ck:$MIIP$MODO" >> "$LOG" 2>&1

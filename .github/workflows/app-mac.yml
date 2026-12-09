@@ -43,13 +43,20 @@ jobs:
           cp -Rp "$GITHUB_WORKSPACE" "$HOME/Obras/The World Looks Red"
           ls "$HOME/Obras/The World Looks Red" | head -20
 
+      - name: El lanzador corrido directo (sin open), para comparar
+        continue-on-error: true
+        run: |
+          LOG="$HOME/Library/Logs/Orquesta TWLR.log"
+          perl -e 'alarm 120; exec @ARGV' "$HOME/Obras/The World Looks Red/Orquesta TWLR.app/Contents/MacOS/Orquesta" prueba_elegir; echo "terminó con código $?"
+          grep -iE "chugin|chugl|PRUEBA_ELEGIR fin|rror" "$LOG" | head -30
+
       - name: Doble clic en la .app (open) - recorre todas las pantallas
         run: |
           APP="$HOME/Obras/The World Looks Red/Orquesta TWLR.app"
           LOG="$HOME/Library/Logs/Orquesta TWLR.log"
           perl -e 'alarm 200; exec @ARGV' open -W -n "$APP" --args prueba_elegir; echo "open terminó con código $?"
           sleep 1
-          head -3 "$LOG"; grep -E "PRUEBA_ELEGIR|rror" "$LOG" | tail -15
+          head -3 "$LOG"; grep -iE "chugin|chugl|PRUEBA_ELEGIR|rror" "$LOG" | head -40
           grep -q "PRUEBA_ELEGIR fin" "$LOG" && echo "OK: la .app abrió sin ChucK instalado y recorrió todas las pantallas"
 
       - name: Alias de la .app en otra carpeta (para el Dock o la carpeta Obras)

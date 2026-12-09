@@ -7,6 +7,22 @@ Todos en la misma Wi-Fi pueden entrar a una sala y partir juntos.
 
 ## Instalar
 
+### Mac (lo más fácil)
+
+1. Clona este repositorio (o bájalo con **Code → Download ZIP**).
+2. Doble clic en **`Orquesta TWLR.app`**. No hace falta instalar ChucK: la app lo trae adentro.
+   - Si bajaste el ZIP, la primera vez macOS avisa que es de un desarrollador no identificado:
+     clic derecho en la app → *Abrir* → *Abrir* (o *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente*).
+     Con `git clone` no pregunta.
+   - Si macOS pregunta si puede buscar dispositivos en la red local o aceptar conexiones: *Permitir* (es para la sala).
+3. **No saques la app de su carpeta** (necesita `app.ck`, `lib`, `muestras` y `partituras` al lado).
+   La carpeta completa sí se puede mover o renombrar (por ejemplo `Obras/The World Looks Red/`).
+   Para abrirla desde otro lugar (Dock, Escritorio, otra carpeta): clic derecho → *Crear alias* y mueve el alias.
+
+Si algo falla, el registro queda en `~/Library/Logs/Orquesta TWLR.log`.
+
+### Windows (y Mac sin la .app)
+
 1. Instala **ChucK 1.5.5 o más nuevo** (trae ChuGL, la parte gráfica): <https://chuck.stanford.edu/release/>
 2. Descarga este repositorio: botón verde **Code → Download ZIP** (y descomprímelo), o `git clone`.
 3. Abrir:
@@ -19,7 +35,8 @@ Todos en la misma Wi-Fi pueden entrar a una sala y partir juntos.
 1. **Inicio:**
    - *Practicar:* **Tocar solo**, o **Ejemplo de obra** (la obra completa, 9 minutos, tocada sola y perfecta con todos los instrumentos).
    - *Tocar en red* (todos en la misma Wi-Fi): **Crear sala**, si eres quien dirige (tu IP aparece en tu pantalla),
-     o **Unirse a sala**, escribiendo la IP del anfitrión.
+     o **Unirse a sala**: la app encuentra sola la sala en la red y entra (si hay más de una, eliges cuál).
+     Si no la encuentra, puedes escribir la IP del anfitrión a mano.
 2. **Elige tu instrumento** para cada sección y aprieta **Tocar**. La obra se toca de corrido: al terminar White
    la app pasa sola a Red (en una sala, todos en el mismo segundo). Junto a cada instrumento, un ícono dice cómo se toca:
    **teclado** (bloques que caen) o **plano** (mouse/trackpad).
