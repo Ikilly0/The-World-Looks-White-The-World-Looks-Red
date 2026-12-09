@@ -771,7 +771,7 @@ fun void pantallaInicio()
     UI.separatorText("Practicar");
     if (UI.button("Tocar solo", @(-1, 44))) { 0 => red.modo; irA(1); }
     UI.spacing();
-    if (UI.button("Escuchar ejemplo", @(-1, 44))) { irA(5); ejemplo.tocar(0.0); }
+    if (UI.button("Escuchar la obra completa (tocada sola)", @(-1, 44))) { irA(5); ejemplo.tocar(0.0); }
     UI.spacing(); UI.spacing();
     UI.separatorText("Tocar en red");
     if (UI.button("Crear sala", @(-1, 44))) { 0 => pidiendoIp; red.crearSala("Anfitrión", miIp); irA(1); }
@@ -795,11 +795,10 @@ fun void pantallaInicio()
 // "Escuchar ejemplo": la obra tocada perfecta con lo que ya está hecho
 fun void pantallaEjemplo()
 {
-    ventanaCentral("Escuchar ejemplo", 520, 430);
-    UI.textWrapped("Así suena la obra tocada perfecta, con lo que ya está hecho en la app:");
-    UI.bulletText("White: caja musical, zumbido y Sol agudo (estos dos entran y salen de a poco).");
-    UI.bulletText("Red: órgano y piano.");
-    UI.textWrapped("Los instrumentos que todavía no están decididos no suenan.");
+    ventanaCentral("Escuchar la obra completa", 540, 440);
+    UI.textWrapped("La obra completa tocada sola por la app, perfecta, con todos sus instrumentos (como debería sonar la orquesta):");
+    UI.bulletText("White: caja musical, zumbido y Sol agudo.");
+    UI.bulletText("Red: órgano, violín, piano, cello, guitarra, batería, bajo y synth con vibrato.");
     UI.spacing();
     ejemplo.tiempo() => float t;
     (t < LARGO_WHITE) => int enWhite;
@@ -1667,6 +1666,18 @@ fun void pruebaElegir()
     GWindow.close();
 }
 if (me.args() > 1 && me.arg(1) == "prueba_elegir") spork ~ pruebaElegir();
+// "Escuchar la obra completa" dentro de la app: graba 12 s de White y 12 s de Red (chuck app.ck:IP:prueba_obra)
+fun void pruebaObra()
+{
+    200::ms => now; irA(5);
+    dac => WvOut2 w => blackhole; me.dir() + "pruebas/app_obra.wav" => w.wavFilename;
+    ejemplo.tocar(60.0); 12::second => now;
+    ejemplo.tocar(LARGO_WHITE + 60.0); 12::second => now;
+    ejemplo.detener(); 500::ms => now; w.closeFile();
+    <<< "PRUEBA_OBRA fin, dac al detener:", dac.gain() >>>;
+    GWindow.close();
+}
+if (me.args() > 1 && me.arg(1) == "prueba_obra") spork ~ pruebaObra();
 // prueba de la sala con dos copias de la app en este computador (127.0.0.1):
 //   chuck app.ck:127.0.0.1:prueba_sala_host   y   chuck app.ck:127.0.0.1:prueba_sala_inv
 // El anfitrión toca caja (White) y batería (Red); el invitado caja y bajo, los dos con la guía. El anfitrión empieza,
