@@ -50,11 +50,20 @@ class TuboOrgano
     0.6 => float CAPA2;
 
     0.058 => sumaIzq.gain => sumaDer.gain;
+    // 2026-12-09 (Álvaro: "el órgano se rompe, suena saturado"): no era volumen sino PROCESADOR (60 osciladores por nota;
+    // en Macs más lentos el audio no alcanzaba y sonaba a estática). Se quitan los tubos que casi no se oyen:
+    //  - los armónicos 13, 14, 20 y 40 (−35 a −46 dB bajo la nota);
+    //  - la segunda capa (la que "late") de los armónicos débiles: queda en 1 2 3 4 6 8 16, que son los que se oyen latir.
+    // A los que pierden la segunda capa se les sube la primera (×1,17 = la misma energía). 60 → 36 osciladores por nota.
+    [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 0] @=> int usar[];
+    [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0] @=> int usarCapa2[];
     for (0 => int i; i < izq.size(); i++)
     {
-        izq[i] => sumaIzq; izq2[i] => sumaIzq;
-        der[i] => sumaDer; der2[i] => sumaDer;
+        if (!usar[i]) continue;
+        izq[i] => sumaIzq; der[i] => sumaDer;
+        if (usarCapa2[i]) { izq2[i] => sumaIzq; der2[i] => sumaDer; }
     }
+    Math.sqrt(1.0 + CAPA2 * CAPA2) => float SIN_CAPA2;
     envIzq.set(20::ms, 80::ms, 0.85, 250::ms);
     envDer.set(20::ms, 80::ms, 0.85, 250::ms);
 
@@ -66,6 +75,7 @@ class TuboOrgano
         Std.mtof(nota) => float f;
         for (0 => int i; i < izq.size(); i++)
         {
+            if (!usar[i]) continue;
             f * armonicos[i] => float fa;
             azar(0.5, 1.5) => float c;
             desafinar(fa, -c) => izq[i].freq;
@@ -77,6 +87,7 @@ class TuboOrgano
             // sobre ~19 kHz no hay tubos (la referencia llega hasta ahí)
             0.0 => float g;
             if (fa < 19000) Math.dbtorms(100 + decibeles(nota, i)) => g;
+            if (!usarCapa2[i]) g * SIN_CAPA2 => g;
             g => izq[i].gain => der[i].gain;
             g * CAPA2 => izq2[i].gain => der2[i].gain;
         }

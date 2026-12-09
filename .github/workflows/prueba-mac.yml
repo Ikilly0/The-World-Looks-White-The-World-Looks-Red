@@ -81,11 +81,11 @@ jobs:
           a = np.abs(x).max(1)
           db = lambda v: 20 * np.log10(v + 1e-12)
           print(f"obra: {len(x)/sr/60:.2f} min, {sr} Hz | pico {db(a.max()):.1f} dB | muestras sobre 0,99: {(a > 0.99).sum()}")
-          for etq, a0, b0 in [("White", 0, 155), ("Red", 155, len(x) / sr)]:
+          for etq, a0, b0 in [("White", 0, 154), ("Red", 154, len(x) / sr)]:
               s = x[int(a0 * sr):int(b0 * sr)]
               print(f"{etq}: RMS {db(np.sqrt((s ** 2).mean())):.1f} dB, pico {db(np.abs(s).max()):.1f} dB")
           # que no haya silencios largos raros en Red (algún instrumento que no cargó)
-          r = x[int(155 * sr):].mean(1); v = [db(np.sqrt((r[i:i + sr] ** 2).mean())) for i in range(0, len(r) - sr, sr)]
+          r = x[int(154 * sr):].mean(1); v = [db(np.sqrt((r[i:i + sr] ** 2).mean())) for i in range(0, len(r) - sr, sr)]
           print("segundos de Red bajo -50 dB:", sum(1 for e in v if e < -50), "de", len(v))
           EOF
           afconvert -f m4af -d aac -b 192000 pruebas/prueba_ejemplo.wav obra_mac.m4a
@@ -94,17 +94,41 @@ jobs:
         working-directory: /tmp/a
         continue-on-error: true
         run: |
-          perl -e 'alarm 180; exec @ARGV' chuck --bufsize:256 app.ck:127.0.0.1:prueba_elegir > app_elegir.txt 2>&1; echo "terminó con código $?"
+          perl -e 'alarm 180; exec @ARGV' chuck --bufsize:512 app.ck:127.0.0.1:prueba_elegir > app_elegir.txt 2>&1; echo "terminó con código $?"
           tail -40 app_elegir.txt
+          grep -E "PRUEBA_NINGUNO|PRUEBA_BUSES" app_elegir.txt
           grep -q "PRUEBA_ELEGIR fin" app_elegir.txt && echo "OK: la app abrió y recorrió todas las pantallas"
 
       - name: App con ventana - toca cada instrumento de Red con la guía
         working-directory: /tmp/a
         continue-on-error: true
         run: |
-          perl -e 'alarm 240; exec @ARGV' chuck --bufsize:256 app.ck:127.0.0.1:prueba_todo > app_todo.txt 2>&1; echo "terminó con código $?"
-          grep -E "PRUEBA|rror" app_todo.txt | tail -20
+          perl -e 'alarm 240; exec @ARGV' chuck --bufsize:512 app.ck:127.0.0.1:prueba_todo > app_todo.txt 2>&1; echo "terminó con código $?"
+          grep -E "PRUEBA|rror" app_todo.txt | tail -30
           for f in pruebas/app_todo_*.wav; do [ -f "$f" ] && afinfo "$f" | grep -i duration; done
+
+      # 2026-12-09 (Álvaro: "el órgano suena saturado", "el piano con estática", "uno se laggea"): era procesador.
+      # Compara cuánto procesador gasta la app antes (commit 92a41b4) y ahora, en el mismo Mac y con el mismo buffer:
+      # sin tocar nada (pantalla de inicio, 25 s) y tocando los 8 instrumentos de Red con la guía (prueba_todo).
+      - name: Procesador - versión anterior vs ahora
+        working-directory: /tmp
+        continue-on-error: true
+        run: |
+          git -C "$GITHUB_WORKSPACE" fetch -q --depth=1 origin 92a41b4
+          rm -rf /tmp/v && cp -R /tmp/a /tmp/v
+          git -C "$GITHUB_WORKSPACE" show 92a41b4:app.ck > /tmp/v/app.ck
+          rm -rf /tmp/v/lib && git -C "$GITHUB_WORKSPACE" archive 92a41b4 lib | tar -x -C /tmp/v
+          medir() {  # carpeta  segundos  modo  etiqueta
+            cd "$1"
+            /usr/bin/time -l perl -e "alarm $2; exec @ARGV" chuck --bufsize:512 "app.ck:127.0.0.1$3" > /tmp/cpu_out.txt 2> /tmp/cpu_time.txt
+            u=$(grep -E "^ *[0-9.]+ real" /tmp/cpu_time.txt | awk '{print $1, $3, $5}')
+            echo "$4: real/user/sys = $u  ->  $(echo $u | awk '{printf "%.0f %% de un núcleo", 100*($2+$3)/$1}')"
+            grep -E "PRUEBA_TODO [A-Z]|rror" /tmp/cpu_out.txt | head -3
+          }
+          medir /tmp/v 25 "" "ANTES, sin tocar (inicio)"
+          medir /tmp/a 25 "" "AHORA, sin tocar (inicio)"
+          medir /tmp/v 200 ":prueba_todo" "ANTES, tocando los 8 de Red"
+          medir /tmp/a 200 ":prueba_todo" "AHORA, tocando los 8 de Red"
 
       - name: Sala - reloj común con dos procesos (tiempo real)
         working-directory: /tmp/a

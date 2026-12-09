@@ -17,4 +17,5 @@ MIIP="$(ipconfig getifaddr en0 2>/dev/null)"
 [ -z "$MIIP" ] && MIIP="127.0.0.1"
 echo "Tu IP en la red: $MIIP"
 
-"$CHUCK" --bufsize:256 "app.ck:$MIIP" || read -n 1 -s -r -p "Hubo un error. Presiona una tecla para cerrar"
+# --bufsize:512 (2026-12-09): con 256 los Mac más lentos no alcanzaban (estática). Son ~5 ms más; los bloques suenan igual en su segundo exacto.
+"$CHUCK" --bufsize:512 "app.ck:$MIIP" || read -n 1 -s -r -p "Hubo un error. Presiona una tecla para cerrar"

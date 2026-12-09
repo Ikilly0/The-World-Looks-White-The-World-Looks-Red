@@ -10,11 +10,19 @@
 //     el viaje por la Wi-Fi y corrige su reloj de a poco: así las notas de todos caen al mismo tiempo aunque cada
 //     uno apriete un poco antes o después (la app toca cada bloque en su segundo exacto de la obra).
 //     Si a un invitado no le llegó "empezar" o "detener" (la Wi-Fi pierde mensajes), lo arregla solo.
+//   - SALA ESTABLE (2026-12-09, Álvaro: "si me salgo de la sala ya no me deja volver a entrar"): cada ping del invitado
+//     trae su nombre, IP, puerto e instrumento, así el anfitrión lo vuelve a agregar si no lo tenía (se perdió el mensaje
+//     de entrar, el anfitrión volvió al inicio y creó la sala de nuevo, o reabrió la app). Si el anfitrión deja de
+//     responder 3 s, el invitado se marca "reconectando" y sigue insistiendo solo. El anfitrión saca de la lista a quien
+//     lleva 8 s sin aparecer (cerró la app o se fue de la Wi-Fi). "Volver al inicio" sí sale de la sala (deja de preguntar).
+//     Cada invitado escucha en un puerto propio (47901-47999, al azar): si al reabrir la app el puerto anterior quedó
+//     ocupado, o hay dos copias en el mismo computador, no se pisan.
 // =====================================================================
 public class Red
 {
     47900 => int PUERTO_ANFITRION;
-    47901 => int PUERTO_INVITADO;
+    47901 => int PUERTO_INVITADO;   // el de este invitado: se elige al azar entre 47901 y 47999 (ver arriba)
+    Math.random2(47901, 47999) => PUERTO_INVITADO;
 
     0 => int modo;              // 0 = solo, 1 = anfitrión, 2 = invitado
     "" => string miIp;
@@ -28,6 +36,12 @@ public class Red
     string nombres[0];
     string instrumentos[0];
     string ips[0];
+    int puertos[0];             // puerto de cada invitado
+    time visto[0];              // última vez que se supo de cada invitado
+    8.0 => float OLVIDAR;       // s sin pings: el anfitrión lo saca de la lista
+    3.0 => float SIN_RESPUESTA; // s sin respuesta del anfitrión: el invitado se marca "reconectando"
+    time ultimaRespuesta;
+    0 => int genInv;            // cada unirse() lanza su propio preguntarHora (el anterior termina solo)
 
     Event empezar;              // se dispara cuando hay que partir (después de `retardo`)
     Event detener;
@@ -58,7 +72,7 @@ public class Red
     // (o reintenta con otra IP), no se duplican los que escuchan ni se mezclan los mensajes
     OscIn entradaHost; OscIn entradaInv;
     OscMsg msg; OscMsg msgInv;
-    0 => int escuchandoHost; 0 => int escuchandoInv; 0 => int preguntando; 0 => int saludando;
+    0 => int escuchandoHost; 0 => int escuchandoInv;
 
     // ---- buscar salas en la red (sin escribir la IP) ----
     string salasIp[0];           // anfitriones que respondieron
@@ -79,6 +93,7 @@ public class Red
         entradaInv.addAddress("/sala/pong, i f f i");
         entradaInv.addAddress("/sala/aqui, s i");
         now => tRef;
+        <<< "[sala] invitado escucha en el puerto", PUERTO_INVITADO >>>;
         1 => escuchandoInv;
         spork ~ escucharInvitado();
     }
@@ -106,11 +121,11 @@ public class Red
         {
             // a todos de una vez (si la red y el sistema lo dejan)
             o.dest("255.255.255.255", PUERTO_ANFITRION);
-            o.start("/sala/buscar").add(miIp).send();
+            o.start("/sala/buscar").add(miIp).add(PUERTO_INVITADO).send();
             if (miIp == "127.0.0.1")
             {
                 o.dest("127.0.0.1", PUERTO_ANFITRION);
-                o.start("/sala/buscar").add(miIp).send();
+                o.start("/sala/buscar").add(miIp).add(PUERTO_INVITADO).send();
             }
             else
             {
@@ -118,7 +133,7 @@ public class Red
                 for (1 => int i; i < 255; i++)
                 {
                     o.dest(prefijo + i, PUERTO_ANFITRION);
-                    o.start("/sala/buscar").add(miIp).send();
+                    o.start("/sala/buscar").add(miIp).add(PUERTO_INVITADO).send();
                     if (i % 16 == 0)
                     {
                         1::ms => now;                  // sin trabar la app (y deja llegar las respuestas)
@@ -147,20 +162,22 @@ public class Red
     {
         if (modo == 1 && escuchandoHost) { 1 => conectado; return; }   // ya era anfitrión: la sala sigue igual
         1 => modo; nombre => miNombre; ip => miIp;
-        nombres.clear(); instrumentos.clear(); ips.clear();
-        nombres << nombre; instrumentos << miInstrumento; ips << "";
+        nombres.clear(); instrumentos.clear(); ips.clear(); puertos.clear(); visto.clear();
+        nombres << nombre; instrumentos << miInstrumento; ips << ""; puertos << 0; visto << now;
+        // (si antes había invitados, vuelven solos con su próximo ping)
         1 => conectado;
         "Sala creada. Los demás aprietan \"Unirse a sala\" y te encuentran solos (tu IP: " + ip + ")" => estado;
         if (!escuchandoHost)
         {
             PUERTO_ANFITRION => entradaHost.port;
-            entradaHost.addAddress("/sala/unirse, s s s");
+            entradaHost.addAddress("/sala/unirse, s s s i");
             entradaHost.addAddress("/sala/instrumento, s s");
             entradaHost.addAddress("/sala/salir, s");
-            entradaHost.addAddress("/sala/ping, s i f");
-            entradaHost.addAddress("/sala/buscar, s");
+            entradaHost.addAddress("/sala/ping, s i f s s i");
+            entradaHost.addAddress("/sala/buscar, s i");
             1 => escuchandoHost;
             spork ~ escucharAnfitrion();
+            spork ~ olvidarAusentes();
         }
     }
 
@@ -173,26 +190,17 @@ public class Red
         nombres.clear(); instrumentos.clear();
         "Conectando con " + ipHost + "..." => estado;
         abrirEntradaInv();
-        if (!saludando) spork ~ saludar();
-        if (!preguntando) spork ~ preguntarHora();
+        now => ultimaRespuesta;
+        genInv++;
+        spork ~ preguntarHora(genInv);
+        <<< "[sala] invitado pide entrar a", ipAnfitrion, "como", miNombre, "ip", miIp, "puerto", PUERTO_INVITADO >>>;
     }
 
-    // el invitado insiste hasta que el anfitrión responde con la lista
-    fun void saludar()
+    fun void pedirEntrar()
     {
-        1 => saludando;
-        0 => int intentos;
-        while (!conectado && intentos < 20 && modo == 2)
-        {
-            OscOut o;
-            o.dest(ipAnfitrion, PUERTO_ANFITRION);
-            o.start("/sala/unirse").add(miNombre).add(miInstrumento).add(miIp).send();
-            if (intentos == 0) <<< "[sala] invitado pide entrar a", ipAnfitrion, "como", miNombre, "ip", miIp >>>;
-            intentos++;
-            500::ms => now;
-        }
-        if (!conectado && modo == 2) "No hubo respuesta de " + ipAnfitrion + ". Revisa la IP y que estén en la misma Wi-Fi (vuelve al inicio para intentar de nuevo)." => estado;
-        0 => saludando;
+        OscOut o;
+        o.dest(ipAnfitrion, PUERTO_ANFITRION);
+        o.start("/sala/unirse").add(miNombre).add(miInstrumento).add(miIp).add(PUERTO_INVITADO).send();
     }
 
     fun void elegirInstrumento(string instr)
@@ -213,7 +221,7 @@ public class Red
         for (1 => int i; i < ips.size(); i++)
         {
             OscOut o;
-            o.dest(ips[i], PUERTO_INVITADO);
+            o.dest(ips[i], puertos[i]);
             o.start("/sala/empezar").add(retardo).send();
         }
         spork ~ dispararEn(retardo);
@@ -224,7 +232,7 @@ public class Red
         for (1 => int i; i < ips.size(); i++)
         {
             OscOut o;
-            o.dest(ips[i], PUERTO_INVITADO);
+            o.dest(ips[i], puertos[i]);
             o.start("/sala/detener").add(0).send();
         }
         detener.broadcast();
@@ -236,6 +244,8 @@ public class Red
         empezar.broadcast();
     }
 
+    // "Volver al inicio": el invitado sale de la sala (avisa y deja de preguntar la hora). Si el aviso se pierde,
+    // el anfitrión lo saca igual a los OLVIDAR s. El anfitrión no cierra su sala: si vuelve a crearla, sigue igual.
     fun void salir()
     {
         if (modo == 2)
@@ -243,29 +253,50 @@ public class Red
             OscOut o;
             o.dest(ipAnfitrion, PUERTO_ANFITRION);
             o.start("/sala/salir").add(miNombre).send();
+            <<< "[sala] invitado sale de la sala de", ipAnfitrion >>>;
+            0 => modo; 0 => conectado; 0 => corriendo; genInv++;
+            nombres.clear(); instrumentos.clear();
+            "" => estado;
         }
     }
 
     // ---- reloj común (invitado) ----
-    fun void preguntarHora()
+    // el invitado: mientras no está conectado pide entrar cada 0,5 s (sin rendirse); conectado, pregunta la hora
+    // (el ping también lo presenta: si el anfitrión no lo tenía en la lista, lo agrega). Termina al salir o al
+    // volver a unirse (otra generación).
+    fun void preguntarHora(int gen)
     {
-        1 => preguntando;
-        while (modo == 2)
+        0 => int vuelta;
+        now => time desde;
+        while (modo == 2 && gen == genInv)
         {
-            if (conectado)
+            if (!conectado)
+            {
+                if (vuelta % 2 == 0) pedirEntrar();
+                if ((now - desde) / second > 10)
+                    "No hay respuesta de " + ipAnfitrion + ": sigo intentando. Revisa que estén en la misma Wi-Fi (o vuelve al inicio y busca otra vez)." => estado;
+            }
+            else
             {
                 OscOut o;
                 o.dest(ipAnfitrion, PUERTO_ANFITRION);
                 idPing++;
-                o.start("/sala/ping").add(miNombre).add(idPing).add((now - tRef) / second).send();
+                o.start("/sala/ping").add(miNombre).add(idPing).add((now - tRef) / second).add(miIp).add(miInstrumento).add(PUERTO_INVITADO).send();
+                if ((now - ultimaRespuesta) / second > SIN_RESPUESTA)
+                {
+                    0 => conectado; now => desde;
+                    "Se perdió la conexión con el anfitrión: reconectando..." => estado;
+                    <<< "[sala] sin respuesta del anfitrión hace", SIN_RESPUESTA, "s: reconectando" >>>;
+                }
             }
+            vuelta++;
             CADA::second => now;
         }
-        0 => preguntando;
     }
 
     fun void recibirHora(int id, float tEnvio, float obraHost, int hostCorre)
     {
+        now => ultimaRespuesta;
         ((now - tRef) / second) - tEnvio => float rtt;
         if (rtt < 0 || rtt > 1.0) return;                     // respuesta vieja o rara
         // la hora del anfitrión AHORA = la que mandó + la mitad del viaje
@@ -342,8 +373,50 @@ public class Red
         for (1 => int i; i < ips.size(); i++)
         {
             OscOut o;
-            o.dest(ips[i], PUERTO_INVITADO);
+            o.dest(ips[i], puertos[i]);
             o.start("/sala/lista").add(s).send();
+        }
+    }
+
+    // el anfitrión agrega (o actualiza) a un invitado; devuelve 1 si era nuevo
+    fun int anotarInvitado(string nombre, string instr, string ip, int puerto)
+    {
+        buscar(nombre) => int i;
+        if (i == 0) return 0;              // (el nombre del anfitrión)
+        if (i < 0)
+        {
+            nombres << nombre; instrumentos << instr; ips << ip; puertos << puerto; visto << now;
+            nombre + " se unió" => estado;
+            <<< "[sala] entra", nombre, ip, puerto >>>;
+            return 1;
+        }
+        ip => ips[i]; puerto => puertos[i]; now => visto[i];
+        if (instr != "") instr => instrumentos[i];
+        return 0;
+    }
+
+    fun void quitarInvitado(int i)
+    {
+        if (i <= 0 || i >= nombres.size()) return;
+        <<< "[sala] sale", nombres[i] >>>;
+        nombres.erase(i); instrumentos.erase(i); ips.erase(i); puertos.erase(i); visto.erase(i);
+    }
+
+    // el anfitrión saca a quien lleva OLVIDAR s sin aparecer (cerró la app sin avisar, se fue de la Wi-Fi)
+    fun void olvidarAusentes()
+    {
+        while (true)
+        {
+            1::second => now;
+            if (modo != 1) continue;
+            0 => int cambio;
+            for (nombres.size() - 1 => int i; i >= 1; i--)
+                if ((now - visto[i]) / second > OLVIDAR)
+                {
+                    nombres[i] + " se desconectó" => estado;
+                    quitarInvitado(i); 1 => cambio;
+                }
+            if (cambio) enviarLista();
         }
     }
 
@@ -364,29 +437,29 @@ public class Red
                 if (msg.address != "/sala/ping" && msg.address != "/sala/buscar") <<< "[sala] anfitrión recibe", msg.address, msg.getString(0) >>>;
                 if (msg.address == "/sala/unirse")
                 {
-                    buscar(msg.getString(0)) => int i;
-                    if (i < 0)
-                    {
-                        nombres << msg.getString(0); instrumentos << msg.getString(1); ips << msg.getString(2);
-                        msg.getString(0) + " se unió" => estado;
-                    }
-                    else { msg.getString(1) => instrumentos[i]; msg.getString(2) => ips[i]; }
-                    enviarLista();
+                    if (!esIp(msg.getString(2))) continue;
+                    anotarInvitado(msg.getString(0), msg.getString(1), msg.getString(2), msg.getInt(3));
+                    enviarLista();                 // siempre: es la respuesta que el invitado espera
                 }
                 else if (msg.address == "/sala/instrumento")
                 {
                     buscar(msg.getString(0)) => int i;
-                    if (i >= 0) { msg.getString(1) => instrumentos[i]; enviarLista(); }
+                    if (i > 0) { msg.getString(1) => instrumentos[i]; now => visto[i]; enviarLista(); }
                 }
                 else if (msg.address == "/sala/ping")
                 {
+                    if (!esIp(msg.getString(3))) continue;
+                    // el ping también presenta al invitado: si no estaba (se perdió su "unirse", o esta sala se creó
+                    // de nuevo), entra; si cambió de instrumento, se actualiza
+                    buscar(msg.getString(0)) => int antes;
+                    (antes > 0 ? instrumentos[antes] : "") => string instAntes;
+                    anotarInvitado(msg.getString(0), msg.getString(4), msg.getString(3), msg.getInt(5)) => int nuevo;
                     buscar(msg.getString(0)) => int i;
-                    if (i > 0 && ips[i] != "")
-                    {
-                        OscOut o;
-                        o.dest(ips[i], PUERTO_INVITADO);
-                        o.start("/sala/pong").add(msg.getInt(1)).add(msg.getFloat(2)).add(corriendo ? obra() : -1.0).add(corriendo).send();
-                    }
+                    if (i <= 0) continue;
+                    if (nuevo || instrumentos[i] != instAntes) enviarLista();
+                    OscOut o;
+                    o.dest(ips[i], puertos[i]);
+                    o.start("/sala/pong").add(msg.getInt(1)).add(msg.getFloat(2)).add(corriendo ? obra() : -1.0).add(corriendo).send();
                 }
                 else if (msg.address == "/sala/buscar")
                 {
@@ -394,7 +467,7 @@ public class Red
                     if (esIp(miIp) && esIp(msg.getString(0)))
                     {
                         OscOut o;
-                        o.dest(msg.getString(0), PUERTO_INVITADO);
+                        o.dest(msg.getString(0), msg.getInt(1));
                         o.start("/sala/aqui").add(miIp).add(cuantos()).send();
                     }
                 }
@@ -403,8 +476,8 @@ public class Red
                     buscar(msg.getString(0)) => int i;
                     if (i > 0)
                     {
-                        nombres.erase(i); instrumentos.erase(i); ips.erase(i);
                         msg.getString(0) + " salió" => estado;
+                        quitarInvitado(i);
                         enviarLista();
                     }
                 }
@@ -424,7 +497,9 @@ public class Red
                 if (msgInv.address == "/sala/lista")
                 {
                     if (!conectado) "Conectado a la sala de " + ipAnfitrion => estado;
+                    if (!conectado) <<< "[sala] conectado a", ipAnfitrion >>>;
                     1 => conectado;
+                    now => ultimaRespuesta;
                     nombres.clear(); instrumentos.clear();
                     StringTokenizer tok;
                     tok.delims(";");

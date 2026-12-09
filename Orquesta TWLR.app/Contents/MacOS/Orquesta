@@ -47,4 +47,5 @@ MODO=""
 case "$1" in prueba_*) MODO=":$1"; EXTRA+=("--verbose:3") ;; esac
 
 { echo "=== $(date)  carpeta: $CARPETA  chuck: $CHUCK  ip: $MIIP"; } > "$LOG"
-exec "$CHUCK" "${EXTRA[@]}" --bufsize:256 "app.ck:$MIIP$MODO" >> "$LOG" 2>&1
+# --bufsize:512 (2026-12-09): con 256 los Mac más lentos no alcanzaban (estática). Son ~5 ms más; los bloques suenan igual en su segundo exacto.
+exec "$CHUCK" "${EXTRA[@]}" --bufsize:512 "app.ck:$MIIP$MODO" >> "$LOG" 2>&1

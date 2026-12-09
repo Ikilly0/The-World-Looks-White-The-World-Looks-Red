@@ -23,6 +23,8 @@ public class Ejemplo
     0.0 => float tDetenido;
     // volumen general (dac.gain) por tramo: en Red suenan 6 instrumentos juntos y saturarían
     float nivelT[0]; float nivelV[0];
+    // dónde se aplica el volumen general: dac (por defecto) o, en la app, la etapa "general" antes del limitador final
+    dac @=> UGen @ destinoNivel;
 
     fun void agregar(Instrumento @ i, Partitura @ p, float desdeSeg)
     {
@@ -76,12 +78,14 @@ public class Ejemplo
     // cambia dac.gain de a poco (sin clics) según el tramo de la obra
     fun void seguirNivel(int g)
     {
-        dac.gain() => float actual;
+        destinoNivel.gain() => float actual;
         while (g == gen)
         {
-            nivelEn(tiempo() + 0.5) => float obj;   // medio segundo antes: al pasar a Red ya está bajo (si no, el primer golpe de Red saturaba)
-            actual + (obj - actual) * 0.05 => actual;
-            actual => dac.gain;
+            // un pelito antes (30 ms) y rápido (~15 ms): al pasar a Red ya está bajo (si no, el primer golpe de Red saturaba).
+            // 2026-12-09: Red entra de golpe justo cuando se corta White; con 0,5 s de anticipación se apagaba el final del zumbido.
+            nivelEn(tiempo() + 0.03) => float obj;
+            actual + (obj - actual) * 0.3 => actual;
+            actual => destinoNivel.gain;
             5::ms => now;
         }
     }
@@ -99,7 +103,7 @@ public class Ejemplo
     fun void volverNivel(int g)
     {
         1.5::second => now;
-        if (g == gen && !sonando) 1.0 => dac.gain;
+        if (g == gen && !sonando) 1.0 => destinoNivel.gain;
     }
 
     fun void tocarParte(int k, int g, float desdeSeg)

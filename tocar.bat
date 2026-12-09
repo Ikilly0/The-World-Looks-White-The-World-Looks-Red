@@ -17,5 +17,6 @@ for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-NetIPCon
 if "%MIIP%"=="" set MIIP=127.0.0.1
 echo Tu IP en la red: %MIIP%
 
-%CHUCK% --bufsize:256 app.ck:%MIIP%
+rem --bufsize:512 (2026-12-09): con 256 los computadores más lentos no alcanzaban (estática). Son ~5 ms más; los bloques suenan igual en su segundo exacto.
+%CHUCK% --bufsize:512 app.ck:%MIIP%
 if errorlevel 1 pause

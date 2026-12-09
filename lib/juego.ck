@@ -54,7 +54,7 @@ public class Juego
         gIni.clear(); gUltimo.clear(); gFin.clear(); gPrimera.clear(); gUltima.clear();
         gNota.clear(); gCarril.clear(); gAncho.clear();
         p.nota.size() => int n;
-        if (n == 0) return;
+        if (n == 0) { 0 => nCarriles; codigo.clear(); etiqueta.clear(); notaCarril.clear(); return; }   // sin notas ("Ninguno")
 
         // 1) agrupar: acordes y frases rápidas
         -1 => int g;
