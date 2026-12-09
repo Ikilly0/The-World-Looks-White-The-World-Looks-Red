@@ -1,6 +1,6 @@
 // =====================================================================
 //  ORQUESTA DE LAPTOPS - app principal (ChucK + ChuGL)
-//  Abrir con tocar.bat (doble clic). A mano:  chuck app.ck:MI_IP
+//  Abrir con tocar.bat (Windows) o tocar.command (Mac), doble clic. A mano:  chuck app.ck:MI_IP
 //
 //  Pantallas:  Inicio -> Elegir instrumento -> Tocar
 //  Al tocar, la pantalla se divide en dos:
@@ -60,7 +60,7 @@
 
 "" => string miIp;
 if (me.args() > 0) me.arg(0) => miIp;
-if (miIp == "") "(desconocida: abre la app con tocar.bat)" => miIp;
+if (miIp == "") "(desconocida: abre la app con tocar.bat o tocar.command)" => miIp;
 
 ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"] @=> string NOMBRES_NOTA[];
 fun string nombreNota(int n) { return NOMBRES_NOTA[n % 12] + (n / 12 - 1); }
@@ -1433,6 +1433,14 @@ fun int grupoPara(int c, float t)
     return mejor;
 }
 
+// la tecla a la izquierda del 1: en Windows y en teclados de Mac en inglés es GRAVE (96); en los Mac con teclado
+// ISO (español), GLFW la entrega como WORLD_1 (161). Se aceptan las dos.
+fun int teclaApretada(int cod)
+{
+    if (cod == 96) return GWindow.key(96) || GWindow.key(161);
+    return GWindow.key(cod);
+}
+
 fun void actualizarOrgano()
 {
     tiempoCancion() => float t;
@@ -1441,7 +1449,7 @@ fun void actualizarOrgano()
     // teclas de los carriles
     for (0 => int c; c < n; c++)
     {
-        GWindow.key(juego.codigo[c]) => int apretada;
+        teclaApretada(juego.codigo[c]) => int apretada;
         if (apretada && !teclaAntes[c])
         {
             now => apretadaEn[c];
@@ -1455,7 +1463,7 @@ fun void actualizarOrgano()
                     // combo: la otra tecla tiene que estar apretada o recién apretada
                     juego.gCarril[k] => int c0;
                     (c == c0 ? c0 + 1 : c0) => int otra;
-                    if (GWindow.key(juego.codigo[otra]) || (now - apretadaEn[otra]) / second < JUNTAS) acertar(k);
+                    if (teclaApretada(juego.codigo[otra]) || (now - apretadaEn[otra]) / second < JUNTAS) acertar(k);
                 }
             }
             else if (!reproduciendo)

@@ -17,29 +17,39 @@ Todos en la misma Wi-Fi pueden entrar a una sala y partir juntos.
 ## Usar
 
 1. **Inicio:**
-   - *Practicar:* **Tocar solo**, o **Escuchar ejemplo** (la obra completa tocada perfecta con lo que ya está hecho en la app).
+   - *Practicar:* **Tocar solo**, o **Escuchar ejemplo** (la obra completa, 9 minutos, tocada perfecta con todos los instrumentos).
    - *Tocar en red* (todos en la misma Wi-Fi): **Crear sala**, si eres quien dirige (tu IP aparece en tu pantalla),
      o **Unirse a sala**, escribiendo la IP del anfitrión.
 2. **Elige tu instrumento** para cada sección y aprieta **Tocar**. La obra se toca de corrido: al terminar White
-   la app pasa sola a Red (en una sala, todos en el mismo segundo).
+   la app pasa sola a Red (en una sala, todos en el mismo segundo). Junto a cada instrumento, un ícono dice cómo se toca:
+   **teclado** (bloques que caen) o **plano** (mouse/trackpad).
    - **Sección 1 (White):**
-     - **Caja musical:** las notas caen y cada una dice qué tecla apretar.
-     - **Violín (trémolo):** se toca libre. Tecla `1` = Sol#, tecla `2` = La#. Con el mouse o trackpad en la zona
-       izquierda (sin hacer clic): de izquierda a derecha sube la intensidad; de arriba hacia abajo baja el pitch.
-     - **Zumbido:** arrastra el mouse o el trackpad hacia arriba para que crezca y hacia abajo para apagarlo.
-   - **Sección 2 (Red):** Órgano, Violín, Piano, Cello, Guitarra y Batería, en modo juego: suena la parte completa,
-     pero tú tocas una versión simplificada (un acorde o una frase rápida es una sola tecla).
+     - **Caja musical** (teclado): las notas caen y cada una dice qué tecla apretar.
+     - **Violín (trémolo)** y **Synth 1** (plano): tecla `1` / `2` para la nota; con el mouse o trackpad en la zona
+       izquierda (sin hacer clic), de izquierda a derecha sube la intensidad y de arriba hacia abajo baja el pitch.
+     - **Zumbido** (plano): arrastra el mouse o el trackpad hacia arriba para que crezca y hacia abajo para apagarlo.
+   - **Sección 2 (Red):** Órgano, Violín, Piano, Cello, Guitarra, Batería, Synth (vibrato) y Bajo, en modo juego:
+     suena la parte completa, pero tú tocas una versión simplificada (un acorde o una frase es una sola tecla; los
+     pasajes largos, dos teclas juntas). La **batería** es la original de la canción, de a 2 compases por bloque
+     (puedes elegir batería + platillos, solo batería o solo platillos).
      Teclas: la fila de números (`` ` `` `1` … `=`); con *2 filas* se suma `Q` … `]`.
-     *Guía* hace que la app toque por ti, para practicar. *Velocidad* baja el tempo.
-     - **Synth (vibrato):** la nota larga del comienzo de Red. Se toca libre: tecla `1` = B4, `2` = C5, `3` = D5
-       (nombres de FL), mientras las mantienes. Entra en 0:00, 1:44 y 4:31.
+     *Guía* hace que la app toque por ti, para practicar. *Velocidad* baja el tempo (solo tocando solo).
+   - **No hace falta ser exacto:** cada bloque suena en su segundo justo de la canción aunque lo aprietes un poco
+     antes o después. Si lo aprietas tarde, lo que todavía debía sonar entra a tiempo.
 3. **Empezar:** en una sala, solo el anfitrión da *Empezar* y todos parten a la vez, con cuenta regresiva.
    Tocando solo puedes usar *Empezar directo en Red* o *Saltar a Red*.
 
 Para cerrar la app: botón **Salir**, arriba a la derecha.
 
+## Tocar en sala (Wi-Fi)
+
+Todos tocan contra el **reloj del anfitrión**: cada laptop le pregunta la hora 4 veces por segundo, mide cuánto se
+demora la Wi-Fi y corrige su reloj de a poco. Así las notas de todos caen juntas (en pruebas, a ±5 ms). Si a alguien
+no le llega el *Empezar* (o entra tarde a la pantalla de tocar), se une solo donde va la obra; si no le llega el
+*Detener*, se detiene solo. Los invitados ven en su pantalla "Reloj sincronizado con el anfitrión".
+
 Si no se encuentran en la red: la primera vez Windows pregunta por el Firewall, acepta *Permitir acceso*
-(redes privadas). Algunas redes de universidad no dejan que los computadores se hablen: usen el hotspot
+(redes privadas); en Mac, si pregunta si `chuck` puede aceptar conexiones entrantes, acepta *Permitir*. Algunas redes de universidad no dejan que los computadores se hablen: usen el hotspot
 de un celular. Puertos: UDP 47900 (anfitrión) y 47901 (invitados).
 
 ## Archivos
@@ -53,10 +63,12 @@ de un celular. Puertos: UDP 47900 (anfitrión) y 47901 (invitados).
 | `herramientas/*.py` | Scripts para armar partituras y muestras (no hacen falta para tocar) |
 | `pruebas/*.ck` | Pruebas que graban un WAV de cada instrumento (`chuck --silent pruebas/...`) |
 
-## Muestras (CC0)
+## Muestras
 
-- Piano: Steinway B de [VCSL](https://github.com/sgossner/VCSL).
-- Cello, violines y violas en trémolo: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE).
-- Caja musical: DSoundFont V4 (dominio público).
+- Piano: Steinway B de [VCSL](https://github.com/sgossner/VCSL) (CC0).
+- Cello, violín de Red (solista + spiccato), violines y violas en trémolo: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (CC0).
+- Caja musical y bajo (Finger Bass): DSoundFont V4 (dominio público).
+- Guitarra: guitarra eléctrica limpia de FreePats (CC0) pasada por la captura de un amplificador Peavey 5150 (Neural Amp Modeler).
+- Batería: la batería de la grabación original, separada (un trozo de la canción, solo para la presentación del ramo).
 
-Los demás sonidos (órgano, violín de Red, guitarra, batería, synth con vibrato, zumbido) son síntesis propia en ChucK.
+Los demás sonidos (órgano, Synth 1, synth con vibrato, zumbido de respaldo) son síntesis propia en ChucK.
