@@ -44,9 +44,23 @@ jobs:
       - name: Modo juego (partituras y lib/juego.ck)
         run: chuck --silent pruebas/prueba_dificultad.ck:0 2>&1 | sed 's/"//g'
 
+      - name: Cada instrumento por separado (diagnóstico)
+        continue-on-error: true
+        run: |
+          set +e
+          for i in cello guitarra bateria; do chuck --silent pruebas/prueba_instrumento.ck:$i > inst_$i.txt 2>&1; echo "$i: código $?"; tail -3 inst_$i.txt; done
+          chuck --silent pruebas/prueba_piano.ck > inst_piano.txt 2>&1; echo "piano: código $?"; tail -3 inst_piano.txt
+          chuck --silent pruebas/prueba_bateria_original.ck:0:0:20 > inst_bat.txt 2>&1; echo "batería original: código $?"; tail -3 inst_bat.txt
+          chuck --silent pruebas/prueba_guitarra_5150.ck:0:20 > inst_g5150.txt 2>&1; echo "guitarra 5150: código $?"; tail -3 inst_g5150.txt
+          chuck --silent pruebas/prueba_ejemplo.ck:0:20 > ej_corto.txt 2>&1; echo "ejemplo 0-20 s: código $?"; cat ej_corto.txt | tail -30
+          ls -la pruebas/*.wav
+
       - name: Obra completa sin ventana (todos los instrumentos y muestras)
         run: |
-          chuck --silent pruebas/prueba_ejemplo.ck 2>&1 | tail -5
+          set +e
+          chuck --silent pruebas/prueba_ejemplo.ck > ej_completo.txt 2>&1; echo "código de salida de chuck: $?"
+          tail -30 ej_completo.txt
+          set -e
           ls -la pruebas/prueba_ejemplo.wav
           python3 -m pip install --quiet --break-system-packages numpy soundfile || python3 -m pip install --quiet numpy soundfile
           python3 - <<'EOF'
@@ -99,4 +113,7 @@ jobs:
             app_todo.txt
             sala_host.txt
             sala_inv.txt
+            inst_*.txt
+            ej_corto.txt
+            ej_completo.txt
           if-no-files-found: ignore
