@@ -41,21 +41,33 @@ jobs:
           file tocar.command
           echo "IP que encontraría: $(ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 127.0.0.1)"
 
+      - name: Cargar todas las muestras desde una ruta larga (como en una carpeta de Descargas muy adentro)
+        run: |
+          echo "ruta de la app: $PWD (largo ${#PWD})"
+          chuck --silent pruebas/prueba_rutas_largas.ck 2>&1 | tail -14
+          chuck --silent pruebas/prueba_rutas_largas.ck 2>&1 | grep -q "fallas: 0" && echo "OK: todas las muestras cargan y suenan"
+
+      # Las pruebas que graban WAV van en una carpeta corta: WvOut de ChucK falla con rutas de más de ~128
+      # caracteres (en Mac se cae con "Abort trap: 6"). La app no graba nada, así que a ella no le afecta.
+      - name: Copiar la app a una carpeta corta para las grabaciones
+        run: cp -R "$GITHUB_WORKSPACE" /tmp/a && ls /tmp/a
+
       - name: Modo juego (partituras y lib/juego.ck)
+        working-directory: /tmp/a
         run: chuck --silent pruebas/prueba_dificultad.ck:0 2>&1 | sed 's/"//g'
 
-      - name: Cada instrumento por separado (diagnóstico)
-        continue-on-error: true
+      - name: Cada instrumento por separado
+        working-directory: /tmp/a
         run: |
           set +e
-          for i in cello guitarra bateria; do chuck --silent pruebas/prueba_instrumento.ck:$i > inst_$i.txt 2>&1; echo "$i: código $?"; tail -3 inst_$i.txt; done
-          chuck --silent pruebas/prueba_piano.ck > inst_piano.txt 2>&1; echo "piano: código $?"; tail -3 inst_piano.txt
-          chuck --silent pruebas/prueba_bateria_original.ck:0:0:20 > inst_bat.txt 2>&1; echo "batería original: código $?"; tail -3 inst_bat.txt
-          chuck --silent pruebas/prueba_guitarra_5150.ck:0:20 > inst_g5150.txt 2>&1; echo "guitarra 5150: código $?"; tail -3 inst_g5150.txt
-          chuck --silent pruebas/prueba_ejemplo.ck:0:20 > ej_corto.txt 2>&1; echo "ejemplo 0-20 s: código $?"; cat ej_corto.txt | tail -30
+          for i in cello guitarra bateria; do chuck --silent pruebas/prueba_instrumento.ck:$i > inst_$i.txt 2>&1; echo "$i: código $?"; tail -2 inst_$i.txt; done
+          chuck --silent pruebas/prueba_piano.ck > inst_piano.txt 2>&1; echo "piano: código $?"
+          chuck --silent pruebas/prueba_bateria_original.ck:0:0:20 > inst_bat.txt 2>&1; echo "batería original: código $?"
+          chuck --silent pruebas/prueba_guitarra_5150.ck:0:20 > inst_g5150.txt 2>&1; echo "guitarra 5150: código $?"
           ls -la pruebas/*.wav
 
       - name: Obra completa sin ventana (todos los instrumentos y muestras)
+        working-directory: /tmp/a
         run: |
           set +e
           chuck --silent pruebas/prueba_ejemplo.ck > ej_completo.txt 2>&1; echo "código de salida de chuck: $?"
@@ -79,6 +91,7 @@ jobs:
           afconvert -f m4af -d aac -b 192000 pruebas/prueba_ejemplo.wav obra_mac.m4a
 
       - name: App con ventana - recorre todas las pantallas (puede fallar si el Mac de GitHub no tiene pantalla)
+        working-directory: /tmp/a
         continue-on-error: true
         run: |
           perl -e 'alarm 180; exec @ARGV' chuck --bufsize:256 app.ck:127.0.0.1:prueba_elegir > app_elegir.txt 2>&1; echo "terminó con código $?"
@@ -86,6 +99,7 @@ jobs:
           grep -q "PRUEBA_ELEGIR fin" app_elegir.txt && echo "OK: la app abrió y recorrió todas las pantallas"
 
       - name: App con ventana - toca cada instrumento de Red con la guía
+        working-directory: /tmp/a
         continue-on-error: true
         run: |
           perl -e 'alarm 240; exec @ARGV' chuck --bufsize:256 app.ck:127.0.0.1:prueba_todo > app_todo.txt 2>&1; echo "terminó con código $?"
@@ -93,6 +107,7 @@ jobs:
           for f in pruebas/app_todo_*.wav; do [ -f "$f" ] && afinfo "$f" | grep -i duration; done
 
       - name: Sala - reloj común con dos procesos (tiempo real)
+        working-directory: /tmp/a
         continue-on-error: true
         run: |
           perl -e 'alarm 70; exec @ARGV' chuck pruebas/prueba_sincro.ck:host > sala_host.txt 2>&1 &
@@ -101,6 +116,10 @@ jobs:
           wait
           cat sala_host.txt | tail -5
           grep -E "INV:|INV t (1|9|18|19|25|26|34|35)\.0" sala_inv.txt | head -40
+
+      - name: Juntar resultados
+        if: always()
+        run: cp /tmp/a/*.txt /tmp/a/*.m4a "$GITHUB_WORKSPACE"/ 2>/dev/null || true
 
       - name: Guardar resultados
         if: always()
@@ -114,6 +133,5 @@ jobs:
             sala_host.txt
             sala_inv.txt
             inst_*.txt
-            ej_corto.txt
             ej_completo.txt
           if-no-files-found: ignore
