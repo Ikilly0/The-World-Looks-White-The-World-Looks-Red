@@ -90,6 +90,8 @@ jobs:
             echo "--- anfitrión"
             grep -v -E "OscOut|^\[chuck\]" /tmp/host.txt | tail -30
             grep -q "entró solo" /tmp/inv.txt && echo "OK: entró sola a la sala ($ip)"
+            grep -q "VOLVIÓ a entrar solo" /tmp/inv.txt && grep -q "en curso: sí" /tmp/inv.txt && echo "OK: salió con la canción andando y volvió a entrar solo ($ip)"
+            grep -q "volumen que puso el anfitrión 0.5" /tmp/inv.txt && echo "OK: el anfitrión le cambió el volumen ($ip)"
           done
 
       - name: Con ChucK ya instalado en el Mac (no choca con el de la .app)

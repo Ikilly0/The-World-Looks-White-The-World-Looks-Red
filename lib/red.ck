@@ -41,6 +41,13 @@ public class Red
     8.0 => float OLVIDAR;       // s sin pings: el anfitrión lo saca de la lista
     3.0 => float SIN_RESPUESTA; // s sin respuesta del anfitrión: el invitado se marca "reconectando"
     time ultimaRespuesta;
+    // VOLUMEN DE CADA LAPTOP (2026-12-09, Álvaro: "que el master también controle los volúmenes"): el anfitrión lo elige
+    // por nombre y viaja en cada respuesta de la hora (4 veces por segundo): si se pierde un mensaje o alguien vuelve a
+    // entrar, igual le llega. 1 = normal, 0 = silencio, 2 = el doble.
+    float volumenes[0];           // (asociativo) nombre -> volumen, lo guarda el anfitrión
+    1.0 => float miVolumen;       // el que me puso el anfitrión (invitado)
+    fun float volumenDe(string nombre) { if (volumenes.isInMap(nombre)) return volumenes[nombre]; return 1.0; }
+    fun void ponerVolumen(string nombre, float v) { v => volumenes[nombre]; }
     0 => int genInv;            // cada unirse() lanza su propio preguntarHora (el anterior termina solo)
 
     Event empezar;              // se dispara cuando hay que partir (después de `retardo`)
@@ -90,7 +97,7 @@ public class Red
         entradaInv.addAddress("/sala/lista, s");
         entradaInv.addAddress("/sala/empezar, f");
         entradaInv.addAddress("/sala/detener, i");
-        entradaInv.addAddress("/sala/pong, i f f i");
+        entradaInv.addAddress("/sala/pong, i f f i f");
         entradaInv.addAddress("/sala/aqui, s i");
         now => tRef;
         <<< "[sala] invitado escucha en el puerto", PUERTO_INVITADO >>>;
@@ -254,7 +261,7 @@ public class Red
             o.dest(ipAnfitrion, PUERTO_ANFITRION);
             o.start("/sala/salir").add(miNombre).send();
             <<< "[sala] invitado sale de la sala de", ipAnfitrion >>>;
-            0 => modo; 0 => conectado; 0 => corriendo; genInv++;
+            0 => modo; 0 => conectado; 0 => corriendo; genInv++; 1.0 => miVolumen;
             nombres.clear(); instrumentos.clear();
             "" => estado;
         }
@@ -459,7 +466,7 @@ public class Red
                     if (nuevo || instrumentos[i] != instAntes) enviarLista();
                     OscOut o;
                     o.dest(ips[i], puertos[i]);
-                    o.start("/sala/pong").add(msg.getInt(1)).add(msg.getFloat(2)).add(corriendo ? obra() : -1.0).add(corriendo).send();
+                    o.start("/sala/pong").add(msg.getInt(1)).add(msg.getFloat(2)).add(corriendo ? obra() : -1.0).add(corriendo).add(volumenDe(nombres[i])).send();
                 }
                 else if (msg.address == "/sala/buscar")
                 {
@@ -521,6 +528,7 @@ public class Red
                 }
                 else if (msgInv.address == "/sala/pong")
                 {
+                    msgInv.getFloat(4) => miVolumen;
                     recibirHora(msgInv.getInt(0), msgInv.getFloat(1), msgInv.getFloat(2), msgInv.getInt(3));
                 }
                 else if (msgInv.address == "/sala/detener")

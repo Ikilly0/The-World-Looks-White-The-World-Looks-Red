@@ -86,8 +86,9 @@ time busHasta[NBUS];
 // del panel a 1,5 o sumar muchas notas no satura; solo actúa sobre 0,9, así que lo normal suena igual)
 Pan2 mezcla; 0 => mezcla.panType;
 Pan2 general; 0 => general.panType; mezcla => general;   // volumen general ("Escuchar ejemplo" lo cambia por tramo, antes del limitador)
-general.chan(0) => Dyno limiteIzq => dac.chan(0);
-general.chan(1) => Dyno limiteDer => dac.chan(1);
+Pan2 volSala; 0 => volSala.panType; general => volSala;   // el volumen que le pone el anfitrión a este laptop (sala)
+volSala.chan(0) => Dyno limiteIzq => dac.chan(0);
+volSala.chan(1) => Dyno limiteDer => dac.chan(1);
 limiteIzq.limit(); limiteDer.limit();
 0.9 => limiteIzq.thresh => limiteDer.thresh;
 1::ms => limiteIzq.attackTime => limiteDer.attackTime;
@@ -972,7 +973,34 @@ fun void panelSala()
     UI.separatorText(red.modo == 1 ? "Tu sala (eres el anfitrión)" : "Sala");
     UI.textWrapped(red.estado);
     if (red.modo == 2) UI.textWrapped(red.textoReloj());
-    UI.text(red.resumen());
+    if (red.modo == 1) volumenesSala();
+    else
+    {
+        UI.text(red.resumen());
+        if (Math.fabs(red.miVolumen - 1.0) > 0.005) UI.textWrapped("Tu volumen lo puso el anfitrión en " + ((red.miVolumen * 100 + 0.5) $ int) + " %.");
+    }
+}
+// el anfitrión: un volumen por laptop (llega a cada una en menos de medio segundo)
+UI_Float volLaptop[32];
+fun void volumenesSala()
+{
+    UI.textWrapped("Volumen de cada laptop (100 % = normal):");
+    for (0 => int i; i < Math.min(red.cuantos(), 32) $ int; i++)
+    {
+        red.nombres[i] => string n;
+        red.volumenDe(n) => volLaptop[i].val;
+        UI.setNextItemWidth(-150);
+        if (UI.slider(n + " - " + red.instrumentos[i] + "##vol" + i, volLaptop[i], 0.0, 2.0))
+            red.ponerVolumen(n, volLaptop[i].val());
+    }
+}
+// cada cuadro: el volumen de este laptop en la sala (solo = siempre normal)
+fun void aplicarVolumenSala()
+{
+    1.0 => float v;
+    if (red.modo == 2) red.miVolumen => v;
+    else if (red.modo == 1 && red.cuantos() > 0) red.volumenDe(red.nombres[0]) => v;
+    if (Math.fabs(volSala.gain() - v) > 0.0001) volSala.gain() + (v - volSala.gain()) * 0.3 => volSala.gain;   // sin clics
 }
 
 // ---- íconos al elegir instrumento: cómo se toca cada uno ----
@@ -1897,7 +1925,7 @@ fun void pruebaObra()
 if (me.args() > 1 && me.arg(1) == "prueba_obra") spork ~ pruebaObra();
 // FLUJO DE LA SALA como lo hace una persona (cada paso llama a la misma función que su botón):
 //   chuck app.ck:127.0.0.1:prueba_flujo_host   y   chuck app.ck:127.0.0.1:prueba_flujo_inv
-fun void flujo(string quien, string que) { <<< "FLUJO", quien, que, "| pantalla", pantalla, "sonando", reproduciendo, "obra", obraActual(), "sala", red.cuantos(), "|", red.estado >>>; }
+fun void flujo(string quien, string que) { <<< "FLUJO", quien, que, "| pantalla", pantalla, "sonando", reproduciendo, "obra", obraActual(), "sala", red.cuantos(), "volumen", volSala.gain(), "|", red.estado >>>; }
 fun void pruebaFlujoHost()
 {
     500::ms => now;
@@ -1905,6 +1933,9 @@ fun void pruebaFlujoHost()
     0 => instSeccion1.val; 5 => instSeccion2.val; accionTocar(); flujo("anfitrión", "eligió caja + batería y apretó Tocar");
     while (red.cuantos() < 2) 100::ms => now;
     flujo("anfitrión", "ve al invitado en la sala: " + red.resumen());
+    // el anfitrión le baja el volumen al invitado a la mitad (y a sí mismo lo deja en 80 %)
+    for (1 => int i; i < red.cuantos(); i++) red.ponerVolumen(red.nombres[i], 0.5);
+    red.ponerVolumen(red.nombres[0], 0.8);
     1::second => now;
     accionEmpezar(); 1200::ms => now; flujo("anfitrión", "apretó Empezar (el invitado todavía está eligiendo)");
     10::second => now; flujo("anfitrión", "a los 10 s");
@@ -1948,8 +1979,18 @@ fun void pruebaAutoInv()
     flujo("invitado", "entró solo a la sala de " + red.ipAnfitrion + " en " + ((now - t0) / ms) + " ms; ve: " + red.resumen());
     0 => instSeccion1.val; 7 => instSeccion2.val; accionTocar();
     while (!reproduciendo) 50::ms => now; flujo("invitado", "partió con el anfitrión");
+    // 2026-12-09 (Álvaro: "si me salgo de la sala ya no me deja volver a entrar"): sale con la canción andando y vuelve
+    2::second => now;
+    accionVolverInicio(); 500::ms => now; flujo("invitado", "apretó Volver al inicio con la canción andando");
+    now => time t1;
+    accionBuscar(); while (pantalla == 0 && now - t1 < 10::second) 50::ms => now;
+    while (!red.conectado && now - t1 < 10::second) 50::ms => now;
+    flujo("invitado", "VOLVIÓ a entrar solo en " + ((now - t1) / ms) + " ms (conectado " + red.conectado + ")");
+    accionTocar();
+    while (!reproduciendo && now - t1 < 10::second) 50::ms => now;
+    flujo("invitado", "se unió a la canción en curso: " + (reproduciendo ? "sí" : "NO"));
     while (reproduciendo) 50::ms => now; flujo("invitado", "se detuvo con el anfitrión");
-    <<< "FLUJO invitado: reloj", red.textoReloj() >>>;
+    <<< "FLUJO invitado: reloj", red.textoReloj(), "| volumen que puso el anfitrión", red.miVolumen >>>;
     1::second => now; GWindow.close();
 }
 if (me.args() > 1 && me.arg(1) == "prueba_auto_inv") spork ~ pruebaAutoInv();
@@ -1999,6 +2040,7 @@ while (true)
     GG.nextFrame() => now;
     distribuir();
     actualizarBuses();
+    aplicarVolumenSala();
     if (ipAutoEntrar != "") { ipAutoEntrar => string ip; "" => ipAutoEntrar; if (pantalla == 0 && pidiendoIp) accionUnirse(ip); }
     if (pantalla == 0) pantallaInicio();
     else if (pantalla == 1) pantallaElegir();
