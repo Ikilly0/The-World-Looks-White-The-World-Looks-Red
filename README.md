@@ -17,7 +17,7 @@ Todos en la misma Wi-Fi pueden entrar a una sala y partir juntos.
 ## Usar
 
 1. **Inicio:**
-   - *Practicar:* **Tocar solo**, o **Escuchar ejemplo** (la obra completa, 9 minutos, tocada perfecta con todos los instrumentos).
+   - *Practicar:* **Tocar solo**, o **Ejemplo de obra** (la obra completa, 9 minutos, tocada sola y perfecta con todos los instrumentos).
    - *Tocar en red* (todos en la misma Wi-Fi): **Crear sala**, si eres quien dirige (tu IP aparece en tu pantalla),
      o **Unirse a sala**, escribiendo la IP del anfitrión.
 2. **Elige tu instrumento** para cada sección y aprieta **Tocar**. La obra se toca de corrido: al terminar White

@@ -771,7 +771,7 @@ fun void pantallaInicio()
     UI.separatorText("Practicar");
     if (UI.button("Tocar solo", @(-1, 44))) { 0 => red.modo; irA(1); }
     UI.spacing();
-    if (UI.button("Escuchar la obra completa (tocada sola)", @(-1, 44))) { irA(5); ejemplo.tocar(0.0); }
+    if (UI.button("Ejemplo de obra", @(-1, 44))) { irA(5); ejemplo.tocar(0.0); }
     UI.spacing(); UI.spacing();
     UI.separatorText("Tocar en red");
     if (UI.button("Crear sala", @(-1, 44))) { 0 => pidiendoIp; red.crearSala("Anfitrión", miIp); irA(1); }
@@ -795,7 +795,7 @@ fun void pantallaInicio()
 // "Escuchar ejemplo": la obra tocada perfecta con lo que ya está hecho
 fun void pantallaEjemplo()
 {
-    ventanaCentral("Escuchar la obra completa", 540, 440);
+    ventanaCentral("Ejemplo de obra", 540, 440);
     UI.textWrapped("La obra completa tocada sola por la app, perfecta, con todos sus instrumentos (como debería sonar la orquesta):");
     UI.bulletText("White: caja musical, zumbido y Sol agudo.");
     UI.bulletText("Red: órgano, violín, piano, cello, guitarra, batería, bajo y synth con vibrato.");
