@@ -117,6 +117,22 @@ jobs:
               print(f"PICO {n}: {a.max():.2f} ({20*np.log10(a.max()+1e-9):+.1f} dB) | muestras sobre 0,99: {(a > 0.99).sum()}")
           EOF
 
+      # 2026-12-10: la transición White -> Red (caja y guitarra, con la guía y el resto del grupo sonando). Antes del arreglo
+      # de hoy, al pasar a Red quedaban marcados como "ya pasados" los primeros 2,5 min de Red y la guitarra no tocaba nada.
+      - name: Transición White -> Red (demo_transicion)
+        working-directory: /tmp/a
+        continue-on-error: true
+        run: |
+          perl -e 'alarm 90; exec @ARGV' chuck --bufsize:512 app.ck:127.0.0.1:demo_transicion > demo.txt 2>&1; echo "terminó con código $?"
+          grep -E "DEMO" demo.txt
+          python3 - <<'EOF'
+          import re
+          t = open("demo.txt", encoding="utf-8", errors="replace").read()
+          m = re.findall(r"DEMO obra (\S+) sección (\d) pantalla \d aciertos (\d+) (.+)", t)
+          ok = m and float(m[-1][0]) > 170 and m[-1][1] == "2" and int(m[-1][2]) >= 3
+          print("OK: pasó a Red y la guitarra tocó" if ok else "FALLA: después de la transición no tocó")
+          EOF
+
       # 2026-12-09 (Álvaro: "el órgano suena saturado", "el piano con estática", "uno se laggea"): era procesador.
       # Compara cuánto procesador gasta la app antes (commit 92a41b4) y ahora, en el mismo Mac y con el mismo buffer:
       # sin tocar nada (pantalla de inicio, 25 s) y tocando los 8 instrumentos de Red con la guía (prueba_todo).
