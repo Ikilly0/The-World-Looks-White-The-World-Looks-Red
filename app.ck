@@ -64,6 +64,9 @@ int comboVisible[MAX_GRUPOS];
 
 "" => string miIp;
 if (me.args() > 0) me.arg(0) => miIp;
+// los argumentos, guardados al partir: dentro de un proceso lanzado con spork, me.arg() no los ve
+string ARGV[0];
+for (0 => int i; i < me.args(); i++) ARGV << me.arg(i);
 if (miIp == "") "(desconocida: abre la app con tocar.bat o tocar.command)" => miIp;
 
 ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"] @=> string NOMBRES_NOTA[];
@@ -2017,8 +2020,8 @@ if (me.args() > 1 && me.arg(1) == "prueba_elegir") spork ~ pruebaElegir();
 fun void demoTransicion()
 {
     0 => int w; 4 => int r;
-    if (me.args() > 2) Std.atoi(me.arg(2)) => w;
-    if (me.args() > 3) Std.atoi(me.arg(3)) => r;
+    if (ARGV.size() > 2) Std.atoi(ARGV[2]) => w;
+    if (ARGV.size() > 3) Std.atoi(ARGV[3]) => r;
     1::second => now;
     GWindow.windowed(1280, 720);
     1 => modoDemo;
@@ -2053,8 +2056,8 @@ if (me.args() > 1 && me.arg(1) == "demo_transicion") spork ~ demoTransicion();
 // Graba pruebas/voz_NOMBRE.wav e imprime cada segundo "VOZ ... obra m:ss ... hora EPOCH" (para saber dónde iba).
 fun void pruebaVoz()
 {
-    me.arg(2) => string v; 0.0 => float d;
-    if (me.args() > 3) Std.atof(me.arg(3)) => d;
+    (ARGV.size() > 2 ? ARGV[2] : "") => string v; 0.0 => float d;
+    if (ARGV.size() > 3) Std.atof(ARGV[3]) => d;
     ["organo", "violin", "piano", "cello", "guitarra", "bateria", "synth", "bajo"] @=> string RED[];
     -1 => int r; for (0 => int i; i < RED.size(); i++) if (RED[i] == v) i => r;
     1::second => now;
