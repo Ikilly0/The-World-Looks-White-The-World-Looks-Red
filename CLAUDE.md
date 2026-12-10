@@ -276,6 +276,15 @@
 - **Saltos de reloj**: en `sonarGrupo`, las notas que quedaron más de 0,15 s atrás (el reloj saltó adelante) no se tocan (antes sonaban todas juntas); su apagado también se salta (`saltada[]`).
 - La sala corrige el reloj solo sobre 8 ms (antes 4: ruido de medición con buffer 512).
 
+## Tres versiones de respaldo (2026-12-10, Álvaro: "3 versiones con approaches distintos; si una no funciona, funciona la otra"; "las tres deben usar la red y conectarse automáticamente")
+- Recomendé no hacer apps distintas (más código sin probar); Álvaro insistió. Quedaron 3 que fallan por cosas distintas:
+  - **v1** `app.ck` / `Orquesta TWLR.app`: instrumentos en vivo, escena 3D ChuGL, sala OSC 47900/47901+ con ping/pong.
+  - **v2** `respaldo/liviana.ck` / `Orquesta TWLR v2.app` / `tocar_v2.bat`: partes ya grabadas (`respaldo/partes/*.wav`, mono 32 kHz), un bloque apretado ABRE ese tramo (Envelope), pantalla 2D (UI_DrawList), sala OSC con otro protocolo en 48900/48901-48999: todo es estado (`/v2/hola` 3 por segundo → `/v2/estado` con corriendo + hora de inicio en el reloj del Mac (`Machine.timeOfDay`, mandada como segundos enteros + fracción: los float de OSC son de 32 bits) + diferencia de relojes por la ida y vuelta más corta). Volumen del anfitrión recordado por nombre. Pruebas: `liviana.ck:IP:prueba_solo|prueba_host|prueba_inv`.
+  - **v3** `respaldo/navegador/index.html`: Safari, Web Audio, partes en AAC embebidas en `audio/*.js` (base64, se cargan con `<script>` para funcionar como archivo local), bloques en `bloques.js`. Sala por INTERNET con MQTT sobre WebSocket (cliente mínimo propio) en HiveMQ (8884) y EMQX (8084) a la vez (test.mosquitto.org no respondía); tópicos `orquesta-twlr-uc-2026/v3/...`. Autoprueba: `index.html#prueba`. Probada en Chromium (sala entre 2 pestañas: entra en 2,2 s, 8–12 ms entre ellos con 470 ms de viaje) y en Safari 27 servida por http (audio, sala, guía OK; cargar el piano tardó ~35 s en el Mac de GitHub).
+- `respaldo/armar/grabar_parte.ck` (una parte con los volúmenes de tocar, incl. GANANCIA_TOCAR), `exportar_bloques.ck` (mismos bloques que la app: 1 fila, LEGATO), `bloques_a_js.py`. Conversión con ffmpeg (WAV mono 32 kHz para v2; AAC 112 kbps para v3; el Sol ×8).
+- La parte del zumbido (de la grabación) está en .gitignore en este repo (`respaldo/partes/zumbido.wav`, `respaldo/navegador/audio/zumbido.js`); en el T3 del curso sí va.
+- CI: `.github/workflows/respaldos-mac.yml`.
+
 ## Editor de notas (web local, 2026-12-08)
 - Pedido de Álvaro: reemplaza a FL para **escribir notas** (FL ya solo servía para elegir sonidos). Así él juega en la otra pantalla y yo trabajo sin tomar el mouse.
 - `editor/servidor.py` (Python sin librerías extra, solo 127.0.0.1:8765) + `editor/index.html` (piano roll en canvas). Se abre con `editor/abrir_editor.bat` → http://localhost:8765 (`?pista=NOMBRE` para otra pista). En `.claude/launch.json` como "editor-notas".

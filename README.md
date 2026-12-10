@@ -5,6 +5,22 @@ en una orquesta de laptops (ramo Orquesta de Laptops UC).
 Cada persona elige un instrumento y lo toca con el teclado del computador, el mouse/trackpad o un teclado MIDI.
 Todos en la misma Wi-Fi pueden entrar a una sala y partir juntos.
 
+## Tres versiones (respaldos para el concierto)
+
+Hay **tres versiones** hechas de formas distintas, para que si una falla funcione otra. Las tres tienen sala:
+uno aprieta **Crear sala** y los demás **Unirse a sala** (entran solos). Todos en la sala usan **la misma versión**.
+
+| | Cómo se abre | Sonido | Sala |
+|---|---|---|---|
+| **1. `Orquesta TWLR.app`** (`app.ck`) | doble clic | instrumentos calculados en vivo | Wi-Fi local |
+| **2. `Orquesta TWLR v2.app`** (`respaldo/liviana.ck`, Windows: `tocar_v2.bat`) | doble clic | partes ya grabadas (apretar un bloque abre ese tramo) | Wi-Fi local, otra forma de sincronizar |
+| **3. `respaldo/navegador/index.html`** | doble clic (Safari) | partes grabadas en AAC, audio del navegador | **por internet** (servidores públicos MQTT) |
+
+- Si la 1 suena con estática o se traba: la **2** (casi no usa procesador).
+- Si la Wi-Fi no deja que los laptops se vean: hotspot de un celular, o la **3** (por internet).
+- Las partes de la 2 y la 3 se graban con `respaldo/armar/` (mismos instrumentos y volúmenes de la app).
+  La parte del zumbido sale de la grabación original: no está en este repo (solo en el T3 del curso).
+
 ## Instalar
 
 ### Mac (lo más fácil)

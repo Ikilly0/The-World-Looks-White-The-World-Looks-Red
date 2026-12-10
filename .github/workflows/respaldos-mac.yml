@@ -89,10 +89,16 @@ jobs:
           d.quit()
           EOF
 
+  # en un Mac limpio (sin los avisos de permiso de red que dejan las pruebas de ChucK)
+  safari-archivo-local:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Versión 3 con doble clic (archivo local en Safari, como lo abrirá la gente)
         continue-on-error: true
         run: |
-          killall Safari 2>/dev/null; sleep 1
           open -a Safari "file://$GITHUB_WORKSPACE/respaldo/navegador/index.html#prueba"
           for i in 1 2 3 4 5 6 7 8; do sleep 10; screencapture -x "/tmp/safari_$i.png"; done
           echo "capturas tomadas"; ls -la /tmp/safari_*.png
