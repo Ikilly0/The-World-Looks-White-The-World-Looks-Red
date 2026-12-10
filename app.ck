@@ -2149,13 +2149,54 @@ fun void pruebaInvitado()
     while (true)
     {
         1::second => now;
-        if (reproduciendo != antes) { <<< "INV", reproduciendo ? "EMPEZÓ (lo dio el anfitrión)" : "SE DETUVO", "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>; reproduciendo => antes; }
+        if (reproduciendo != antes)
+        {
+            <<< "INV", reproduciendo ? "EMPEZÓ (lo dio el anfitrión)" : "SE DETUVO (el anfitrión dio Detener)", "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+            if (!reproduciendo) { grab.closeFile(); 2::second => now; GWindow.close(); }
+            reproduciendo => antes;
+        }
         <<< "INV obra", reloj(obraActual()), "(" + Std.ftoa(obraActual(), 1) + ")", nombreSeccion(), NOMBRE_INST[instActual],
             "| sala:", red.conectado ? "conectado" : "SIN CONEXIÓN", "| Wi-Fi", (red.latencia * 1000) $ int, "ms | diferencia con el anfitrión",
             (Math.fabs(red.errorReloj) * 1000) $ int, "ms | aciertos", aciertos, "| hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
     }
 }
 if (me.args() > 1 && me.arg(1) == "prueba_invitado") spork ~ pruebaInvitado();
+// ANFITRIÓN DE PRUEBA EN UNA SALA DE VERDAD (2026-12-10; lo corre otra máquina, p. ej. la torre de Álvaro):
+//   chuck --bufsize:512 app.ck:IP:prueba_anfitrion[:W[:R[:ESPERA[:DESDE]]]]
+// Crea la sala, elige W/R (índices de White y Red), aprieta Tocar con la guía, espera a que entre al menos un invitado,
+// espera ESPERA s más (10) y da Empezar; si DESDE > 0, salta la obra a ese segundo (los invitados lo siguen solos).
+// Cada segundo anota el segundo de la obra y quiénes están en la sala. Graba pruebas/anfitrion.wav. Termina al final de Red.
+fun void pruebaAnfitrion()
+{
+    0 => int w; 0 => int r; 10.0 => float espera; 0.0 => float desde;
+    if (ARGV.size() > 2) Std.atoi(ARGV[2]) => w;
+    if (ARGV.size() > 3) Std.atoi(ARGV[3]) => r;
+    if (ARGV.size() > 4) Std.atof(ARGV[4]) => espera;
+    if (ARGV.size() > 5) Std.atof(ARGV[5]) => desde;
+    1::second => now;
+    accionCrearSala();
+    w => instSeccion1.val; r => instSeccion2.val; 1 => guia.val;
+    accionTocar();
+    <<< "ANF sala creada en", miIp, "· esperando invitados (", red.estado, ")" >>>;
+    while (red.cuantos() < 2) { 1::second => now; <<< "ANF esperando... en la sala:", red.cuantos(), "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>; }
+    <<< "ANF entró:", red.resumen() >>>;
+    espera::second => now;
+    accionEmpezar();
+    <<< "ANF EMPEZAR dado, hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    if (desde > 0) { (red.retardo + CUENTA_SEG + 0.5)::second => now; ponerObra(desde); <<< "ANF salté la obra a", desde >>>; }
+    dac => WvOut2 grab => blackhole; me.dir() + "pruebas/anfitrion.wav" => grab.wavFilename;
+    LARGO_WHITE + partDeInst(instDeRed(r)).largo + 2.0 => float fin;
+    while (obraActual() < fin && reproduciendo)
+    {
+        1::second => now;
+        <<< "ANF obra", reloj(obraActual()), "(" + Std.ftoa(obraActual(), 1) + ")", nombreSeccion(), NOMBRE_INST[instActual], "| en la sala:", red.cuantos(),
+            "| aciertos", aciertos, "| hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    }
+    accionDetener(); grab.closeFile();
+    <<< "ANF termina (dio Detener), hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    2::second => now; GWindow.close();
+}
+if (me.args() > 1 && me.arg(1) == "prueba_anfitrion") spork ~ pruebaAnfitrion();
 // "Escuchar la obra completa" dentro de la app: graba 12 s de White y 12 s de Red (chuck app.ck:IP:prueba_obra)
 fun void pruebaObra()
 {
