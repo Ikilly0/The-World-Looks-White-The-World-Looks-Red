@@ -450,6 +450,30 @@ function dibujar() {
   $("puntaje").textContent = "Aciertos: " + aciertos + "   Perdidos: " + perdidos;
 }
 requestAnimationFrame(dibujar);
+
+// ============================ AUTOPRUEBA (index.html#prueba) ============
+// Para probarla abierta con doble clic (archivo local) en un Mac de GitHub: escribe el resultado en la pantalla.
+if (location.hash === "#prueba") (async () => {
+  const caja = document.createElement("div");
+  caja.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9;background:#000;color:#0f0;font:20px monospace;padding:12px;white-space:pre-wrap";
+  document.body.appendChild(caja);
+  const log = x => { caja.textContent += x + "\n"; document.title = x; };
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  log("PRUEBA v3 · " + location.protocol + " · " + navigator.userAgent.split(") ").pop());
+  await espera(5000);
+  log("servidores de la sala: " + servidoresArriba() + " de " + SERVIDORES.length);
+  try {
+    accionSolo(); $("instW").value = "0"; $("instR").value = "2";
+    const t0 = performance.now(); await accionTocar();
+    log("audio: caja " + (pw.buffer ? pw.buffer.duration.toFixed(0) + " s" : "NO") + ", piano " + (pr.buffer ? pr.buffer.duration.toFixed(0) + " s" : "NO") + " (cargó en " + ((performance.now() - t0) / 1000).toFixed(1) + " s) · audio " + ctx.state);
+    $("guia").checked = true; accionEmpezar(); sala.inicio = reloj() - 20; await espera(4000);
+    log("tocando: obra " + tObra().toFixed(1) + " s, aciertos " + aciertos + ", suena " + (pw.puerta.gain.value > 0.5));
+    crearSala(); let visto = false; suscribir(BASE + "/salas", (t, m) => { if (m.id === sala.id) visto = true; });
+    await espera(4000);
+    log("sala por internet: " + (visto ? "OK" : "NO") + " · servidores " + servidoresArriba());
+    log(pr.buffer && visto ? "PRUEBA OK" : "PRUEBA FALLA");
+  } catch (e) { log("ERROR: " + e); }
+})();
 </script>
 </body>
 </html>

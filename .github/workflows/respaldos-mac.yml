@@ -93,16 +93,13 @@ jobs:
         continue-on-error: true
         run: |
           killall Safari 2>/dev/null; sleep 1
-          defaults write com.apple.Safari AllowJavaScriptFromAppleEvents -bool true 2>/dev/null || true
-          defaults write com.apple.Safari IncludeDevelopMenu -bool true 2>/dev/null || true
-          defaults write com.apple.Safari.SandboxBroker ShowDevelopMenu -bool true 2>/dev/null || true
-          open -a Safari "$GITHUB_WORKSPACE/respaldo/navegador/index.html"
-          sleep 8
-          osascript -e 'tell application "Safari" to get URL of document 1' || true
-          osascript -e 'tell application "Safari" to get name of document 1' || true
-          osascript -e 'tell application "Safari" to do JavaScript "typeof servidoresArriba + \" | bloques: \" + typeof BLOQUES + \" | servidores: \" + servidoresArriba()" in document 1' || echo "(no se pudo leer la página con AppleScript)"
-          osascript -e 'tell application "Safari" to do JavaScript "accionSolo(); cargarScript(\"caja\").then(() => document.title = \"AUDIO OK \" + AUDIO.caja.length).catch(e => document.title = \"AUDIO FALLA \" + e); 1" in document 1' || true
-          sleep 6
-          osascript -e 'tell application "Safari" to get name of document 1' || true
-          screencapture -x /tmp/safari.png && echo "captura tomada"
+          open -a Safari "file://$GITHUB_WORKSPACE/respaldo/navegador/index.html#prueba"
+          for i in 1 2 3 4 5 6 7 8; do sleep 10; screencapture -x "/tmp/safari_$i.png"; done
+          echo "capturas tomadas"; ls -la /tmp/safari_*.png
 
+      - name: Guardar capturas de Safari
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safari-v3
+          path: /tmp/safari_*.png
