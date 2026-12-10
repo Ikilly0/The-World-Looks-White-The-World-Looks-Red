@@ -141,6 +141,7 @@ public class Organo extends Instrumento
     time finApagado[VOCES];        // cuándo termina de apagarse una voz soltada
     time inicio[VOCES];
     int vozDeNota[128];
+    int vecesNota[128];            // encendidas sin apagar de cada nota (ver notaOff)
     for (0 => int i; i < VOCES; i++) { -1 => notaDeVoz[i]; now => finApagado[i]; }
     for (0 => int n; n < 128; n++) -1 => vozDeNota[n];
     spork ~ limpiar();
@@ -171,7 +172,8 @@ public class Organo extends Instrumento
     fun void notaOn(int nota, float vel)
     {
         if (nota < 0 || nota > 127) return;
-        if (vozDeNota[nota] >= 0) notaOff(nota);
+        vecesNota[nota]++;
+        if (vozDeNota[nota] >= 0) soltarVoz(nota);      // la misma nota otra vez: la anterior se suelta
         buscarVoz() => int i;
         if (notaDeVoz[i] >= 0) -1 => vozDeNota[notaDeVoz[i]];
         if (!conectada[i]) { voz[i].outIzq => salidaIzq; voz[i].outDer => salidaDer; 1 => conectada[i]; }
@@ -181,7 +183,17 @@ public class Organo extends Instrumento
         now => inicio[i];
     }
 
+    // Se suelta solo cuando se apagaron todas las veces que se encendió (2026-12-10, Álvaro: "se rompía el sonido del
+    // órgano y del piano"). Cuando la misma nota termina en un bloque justo cuando empieza en el siguiente (arpegios), el
+    // apagado de la primera podía llegar después del encendido de la segunda y cortarla al nacer; con los ajustes de reloj
+    // de la sala (milisegundos) eso cambiaba de una vez a otra. Lo mismo que ya tenían el Muestreador y la guitarra.
     fun void notaOff(int nota)
+    {
+        if (nota < 0 || nota > 127 || vecesNota[nota] <= 0) return;
+        vecesNota[nota]--;
+        if (vecesNota[nota] == 0) soltarVoz(nota);
+    }
+    fun void soltarVoz(int nota)
     {
         if (nota < 0 || nota > 127 || vozDeNota[nota] < 0) return;
         vozDeNota[nota] => int i;
@@ -206,8 +218,5 @@ public class Organo extends Instrumento
         }
     }
 
-    fun void todoOff()
-    {
-        for (0 => int n; n < 128; n++) notaOff(n);
-    }
+    fun void todoOff() { for (0 => int n; n < 128; n++) { 0 => vecesNota[n]; soltarVoz(n); } }
 }

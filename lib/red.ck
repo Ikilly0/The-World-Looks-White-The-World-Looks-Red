@@ -341,7 +341,8 @@ public class Red
         errs[mejor] => float e;
         e => errorReloj;
         if (Math.fabs(e) > SALTO) { e => correccion; 0 => nMed; ajustar.broadcast(); }
-        else if (Math.fabs(e) > 0.004)          // menos que esto es ruido de la medición (bloques de audio de ~6-12 ms)
+        else if (Math.fabs(e) > 0.008)          // menos que esto es ruido de la medición (bloques de audio de ~11 ms con buffer 512);
+                                                // 8 ms entre laptops no se oye (el sonido tarda eso en recorrer 2,7 m)
         {
             Math.max(-PASO_MAX, Math.min(PASO_MAX, e * 0.5)) => correccion;
             // las mediciones guardadas ya no valen igual: se descuenta la corrección

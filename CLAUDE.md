@@ -270,6 +270,12 @@
 - **"Ninguno"** en White y en Red (instrumento 11 `NINGUNO`, `Instrumento nada`, `partNada`): solo el reloj; si los dos son Ninguno, Tocar no hace nada y avisa.
 - **Red entra de golpe**: `LARGO_WHITE` 154 (antes 155: había 1 s de silencio). En el ejemplo, el volumen por tramo cambia 30 ms antes (antes 0,5 s y apagaba el final del zumbido).
 
+## Órgano y piano "rotos" (2026-12-10, Álvaro: "se rompía el sonido del órgano y del piano", "creo que también por la coordinación por red")
+- **Saturación al tocar solo**: los niveles se ajustaron para la mezcla de "Escuchar ejemplo" (Red × 0,20), pero tocando cada laptop suena sola. Medido (parte completa sola, volumen de la app): piano pico 1,85, guitarra 1,69, batería 1,33, bajo 2,08 (4,5 % del tiempo recortado); órgano 0,57, violín 0,73, cello 0,80, synth 0,68, caja 0,41, zumbido 0,46, Synth 1 0,31. `GANANCIA_TOCAR[bus]` deja el pico de esos 4 en 0,8 al tocar; en la pantalla 5 (ejemplo) los buses van a 1 (mezcla aprobada igual).
+- **Notas cortadas al nacer** (órgano y piano): si la misma nota termina en un bloque cuando empieza en el siguiente, el apagado podía llegar después del encendido y cortarla (los ajustes de reloj de la sala cambian ese orden). `Organo` y `Piano` ahora cuentan `vecesNota` (como Muestreador y Guitarra5150) y sueltan con `soltarVoz` al llegar a 0. Medido: antes la nota nueva quedaba 7–8 dB abajo (en release), ahora se sostiene.
+- **Saltos de reloj**: en `sonarGrupo`, las notas que quedaron más de 0,15 s atrás (el reloj saltó adelante) no se tocan (antes sonaban todas juntas); su apagado también se salta (`saltada[]`).
+- La sala corrige el reloj solo sobre 8 ms (antes 4: ruido de medición con buffer 512).
+
 ## Editor de notas (web local, 2026-12-08)
 - Pedido de Álvaro: reemplaza a FL para **escribir notas** (FL ya solo servía para elegir sonidos). Así él juega en la otra pantalla y yo trabajo sin tomar el mouse.
 - `editor/servidor.py` (Python sin librerías extra, solo 127.0.0.1:8765) + `editor/index.html` (piano roll en canvas). Se abre con `editor/abrir_editor.bat` → http://localhost:8765 (`?pista=NOMBRE` para otra pista). En `.claude/launch.json` como "editor-notas".

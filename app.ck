@@ -82,6 +82,18 @@ for (0 => int b; b < NBUS; b++) 0 => bus[b].panType;
 12 => int B_BAJO; 13 => int B_ORGSINT; 14 => int B_ZUMBIDO;
 int busConectado[NBUS];
 time busHasta[NBUS];
+// VOLUMEN AL TOCAR (2026-12-10, Álvaro: "se rompía el sonido del órgano y del piano"). Los niveles de los instrumentos se
+// ajustaron para la mezcla de "Escuchar ejemplo" (que después baja todo Red a 0,20); tocando, cada laptop suena sola y
+// cuatro instrumentos pasaban el máximo. Medido tocando la parte completa solo, al volumen de la app (pico):
+// piano 1,85 (+5,4 dB), guitarra 1,69 (+4,5), batería 1,33 (+2,4), bajo 2,08 (+6,4; 4,5 % del tiempo recortado);
+// órgano 0,57, violín 0,73, cello 0,80, synth 0,68, caja 0,41, zumbido 0,46, Synth 1 0,31, violín W 0,15 (bien).
+// Al tocar, esos cuatro se bajan para que su pico quede en 0,8. En "Escuchar ejemplo" van a 1 (la mezcla aprobada no cambia).
+float GANANCIA_TOCAR[NBUS];
+for (0 => int b; b < NBUS; b++) 1.0 => GANANCIA_TOCAR[b];
+0.8 / 1.85 => GANANCIA_TOCAR[B_PIANO];
+0.8 / 1.69 => GANANCIA_TOCAR[B_GUIT5150]; 0.8 / 1.69 => GANANCIA_TOCAR[B_GUITARRA];
+0.8 / 1.33 => GANANCIA_TOCAR[B_BAT_ORIG];
+0.8 / 2.08 => GANANCIA_TOCAR[B_BAJO];
 // todos los buses -> limitador final -> salida: red de seguridad para que nada pase del máximo (subir un volumen
 // del panel a 1,5 o sumar muchas notas no satura; solo actúa sobre 0,9, así que lo normal suena igual)
 Pan2 mezcla; 0 => mezcla.panType;
@@ -734,6 +746,8 @@ fun void actualizarBuses()
     else if (pantalla >= 2) { if (bw >= 0) 1 => quiero[bw]; if (br >= 0) 1 => quiero[br]; }
     for (0 => int b; b < NBUS; b++)
     {
+        (pantalla == 5 ? 1.0 : GANANCIA_TOCAR[b]) => float g;
+        if (Math.fabs(bus[b].gain() - g) > 0.0001) g => bus[b].gain;
         if (quiero[b])
         {
             now + 2::second => busHasta[b];
@@ -785,12 +799,20 @@ fun void sonarGrupo(int k, int gen)
         }
     1 => brilloCarril[juego.gCarril[k]];
     if (juego.gAncho[k] == 2) 1 => brilloCarril[juego.gCarril[k] + 1];
+    // si el reloj salta hacia adelante mientras el bloque suena (la sala corrigió un laptop atrasado), las notas que
+    // quedaron atrás más de 0,15 s no se tocan: antes sonaban todas juntas de golpe (2026-12-10). Su apagado también se salta.
+    int saltada[128];
     for (0 => int e; e < tEv.size(); e++)
     {
         (tEv[e] - tiempoCancion()) / factorVel() => float espera;
         if (espera > 0) espera::second => now;
         if (gen != generacion) return;
-        if (prende[e]) { inst.tiempo(Math.max(tEv[e], tiempoCancion())); inst.notaOn(notaEv[e], velEv[e]); }   // la batería/guitarra original: el trozo de AHORA
+        if (prende[e])
+        {
+            if (tiempoCancion() - tEv[e] > 0.15) { saltada[notaEv[e]]++; continue; }
+            inst.tiempo(Math.max(tEv[e], tiempoCancion())); inst.notaOn(notaEv[e], velEv[e]);   // la batería/guitarra original: el trozo de AHORA
+        }
+        else if (saltada[notaEv[e]] > 0) saltada[notaEv[e]]--;
         else inst.notaOff(notaEv[e]);
     }
     0 => brilloCarril[juego.gCarril[k]];
