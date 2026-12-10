@@ -2126,6 +2126,36 @@ fun void vozPlano()
     }
 }
 if (me.args() > 1 && me.arg(1) == "prueba_voz") spork ~ pruebaVoz();
+// INVITADO DE PRUEBA EN UNA SALA DE VERDAD (2026-12-10: la torre de Álvaro crea la sala, este laptop entra solo por el
+// hotspot del celular): chuck --bufsize:512 app.ck:IP:prueba_invitado[:W[:R]]   (W, R = índices de White y Red)
+// Busca la sala, entra solo, elige, aprieta Tocar con la guía y espera que el anfitrión dé Empezar. Cada segundo anota
+// el segundo de la obra, la diferencia con el reloj del anfitrión y lo que tarda el Wi-Fi. Graba pruebas/invitado.wav.
+fun void pruebaInvitado()
+{
+    0 => int w; 0 => int r;
+    if (ARGV.size() > 2) Std.atoi(ARGV[2]) => w;
+    if (ARGV.size() > 3) Std.atoi(ARGV[3]) => r;
+    1::second => now;
+    now => time t0;
+    accionBuscar();
+    <<< "INV buscando sala...", red.estado >>>;
+    while ((pantalla == 0 || !red.conectado) && now - t0 < 60::second) 100::ms => now;
+    if (!red.conectado) { <<< "INV no encontré la sala en 60 s:", red.estado, "| salas:", red.salasIp.size() >>>; return; }
+    <<< "INV entré a la sala de", red.ipAnfitrion, "en", (now - t0) / second, "s ·", red.resumen() >>>;
+    w => instSeccion1.val; r => instSeccion2.val; 1 => guia.val;
+    accionTocar();
+    dac => WvOut2 grab => blackhole; me.dir() + "pruebas/invitado.wav" => grab.wavFilename;
+    0 => int antes;
+    while (true)
+    {
+        1::second => now;
+        if (reproduciendo != antes) { <<< "INV", reproduciendo ? "EMPEZÓ (lo dio el anfitrión)" : "SE DETUVO", "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>; reproduciendo => antes; }
+        <<< "INV obra", reloj(obraActual()), "(" + Std.ftoa(obraActual(), 1) + ")", nombreSeccion(), NOMBRE_INST[instActual],
+            "| sala:", red.conectado ? "conectado" : "SIN CONEXIÓN", "| Wi-Fi", (red.latencia * 1000) $ int, "ms | diferencia con el anfitrión",
+            (Math.fabs(red.errorReloj) * 1000) $ int, "ms | aciertos", aciertos, "| hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    }
+}
+if (me.args() > 1 && me.arg(1) == "prueba_invitado") spork ~ pruebaInvitado();
 // "Escuchar la obra completa" dentro de la app: graba 12 s de White y 12 s de Red (chuck app.ck:IP:prueba_obra)
 fun void pruebaObra()
 {
