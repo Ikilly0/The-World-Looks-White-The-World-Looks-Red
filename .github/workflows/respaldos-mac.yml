@@ -53,9 +53,18 @@ jobs:
           import time, json, os
           from selenium import webdriver
           d = webdriver.Safari()
-          d.get("file://" + os.environ["GITHUB_WORKSPACE"] + "/respaldo/navegador/index.html")
           J = lambda js: d.execute_script(js)
+          # 1) como archivo local (así se abre con doble clic)
+          d.get("file://" + os.environ["GITHUB_WORKSPACE"] + "/respaldo/navegador/index.html")
+          time.sleep(4)
+          print("archivo local -> url:", d.current_url, "| título:", d.title, "| funciones de la página:", J("return typeof servidoresArriba"), "| bloques:", J("return typeof BLOQUES"))
+          # 2) servida por http (para probar el resto aunque Safari automatizado no deje abrir archivos locales)
+          import subprocess
+          subprocess.Popen(["python3", "-m", "http.server", "8777", "--directory", os.environ["GITHUB_WORKSPACE"] + "/respaldo/navegador"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          time.sleep(2)
+          d.get("http://localhost:8777/index.html")
           time.sleep(5)
+          print("http -> url:", d.current_url, "| título:", d.title, "| funciones:", J("return typeof servidoresArriba"))
           print("Safari:", J("return navigator.userAgent"))
           print("servidores de la sala conectados:", J("return servidoresArriba()"), "de", J("return SERVIDORES.length"))
           J("""window.__paso = 'inicio'; window.__err = '';
