@@ -27,6 +27,10 @@ me.dir() => string DIR;                    // .../respaldo/
 3.0 => float CUENTA;                       // cuenta regresiva al empezar (s)
 0.35 => float ANTES;  0.50 => float DESPUES;  2.5 => float TARDE_MAX;  0.35 => float JUNTAS;   // igual que la app
 0.30 => float COLA;                        // la grabación queda abierta esto después de que termina el bloque
+8.0 => float PREVIA_RED;                   // si el de White ya terminó, la pantalla muestra Red esto antes (igual que la app)
+15.0 => float AVISO_RED;                   // "Prepárate" aparece esto antes de Red (igual que la app)
+["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"] @=> string NOMBRES_NOTA[];
+fun string nombreNota(int n) { return NOMBRES_NOTA[n % 12] + (n / 12 - 1); }
 
 // ------------------------- INSTRUMENTOS ------------------------------
 ["Caja musical", "Zumbido", "Synth 1", "Ninguno"] @=> string NOMBRE_W[];
@@ -53,6 +57,7 @@ class Parte
     0 => int modo;                         // 0 bloques, 1 libre, -1 nada
     // bloques
     float bIni[0]; float bFin[0]; int bCarril[0]; int bAncho[0]; int bEstado[0];   // 0 por tocar, 1 tocado, 2 perdido
+    int bNota[0];                          // nota que representa cada bloque (para el aviso "Prepárate")
     string etiqueta[0];
     0 => int nCarriles;
     // tramos abiertos (segundos de la parte)
@@ -63,7 +68,7 @@ class Parte
     fun int cargar(string nombre, int m, float desdeSeg)
     {
         m => modo; desdeSeg => desde; 0 => cargada;
-        bIni.clear(); bFin.clear(); bCarril.clear(); bAncho.clear(); bEstado.clear(); etiqueta.clear(); 0 => nCarriles;
+        bIni.clear(); bFin.clear(); bCarril.clear(); bAncho.clear(); bEstado.clear(); bNota.clear(); etiqueta.clear(); 0 => nCarriles;
         aIni.clear(); aFin.clear();
         0 => buf.rate; puerta.keyOff();
         if (nombre == "" || m < 0) return 1;
@@ -93,11 +98,33 @@ class Parte
                 Std.atof(tok.next()) => float a; Std.atof(tok.next()) => float b;
                 Std.atoi(tok.next()) => int c; Std.atoi(tok.next()) => int w;
                 bIni << a; bFin << b; bCarril << c; bAncho << w; bEstado << 0;
+                (tok.more() ? Std.atoi(tok.next()) : 60) => int n; bNota << n;
             }
             linea++;
         }
     }
 
+    // las primeras teclas (para el aviso): "6 + 7 (Do3, en 0:00)   ·   ..."
+    fun string primeras()
+    {
+        if (modo < 0) return "no tocas en Red";
+        if (modo == 1) return "suena sola (flechas arriba/abajo para el volumen)";
+        "" => string r;
+        for (0 => int k; k < Math.min(3, bIni.size()) $ int; k++)
+        {
+            etiqueta[bCarril[k]] + (bAncho[k] == 2 ? " + " + etiqueta[bCarril[k] + 1] : "") => string tec;
+            (bIni[k] $ int) => int x;
+            r + (k > 0 ? "   ·   " : "") + tec + " (" + nombreNota(bNota[k]) + ", en " + (x / 60) + ":" + (x % 60 < 10 ? "0" : "") + (x % 60) + ")" => r;
+        }
+        return r;
+    }
+    // ¿todavía tiene bloques por tocar o sonando en el segundo t de la parte?
+    fun int quedan(float t)
+    {
+        if (modo == 1) return 1;          // los libres (zumbido, Synth 1) suenan hasta el final
+        for (0 => int k; k < bIni.size(); k++) if (bFin[k] + 1.0 > t) return 1;
+        return 0;
+    }
     fun void reiniciar() { for (0 => int k; k < bEstado.size(); k++) 0 => bEstado[k]; aIni.clear(); aFin.clear(); }
     fun float tarde(int k) { return Math.max(DESPUES, Math.min(TARDE_MAX, 0.5 * (bFin[k] - bIni[k]))); }
 
@@ -423,7 +450,15 @@ fun void cargarPartes()
 }
 
 fun float tObra() { return sala.obra(); }
-fun Parte parteActual() { if (tObra() < LARGO_WHITE) return pw; return pr; }
+// la parte que se ve y se toca: Red desde LARGO_WHITE, o PREVIA_RED s antes si la de White ya terminó (se ven caer los
+// bloques de Red con cuenta regresiva y el primero llega a la línea justo cuando Red entra; igual que la app)
+fun Parte parteActual()
+{
+    tObra() => float t;
+    if (t >= LARGO_WHITE) return pr;
+    if (t >= LARGO_WHITE - PREVIA_RED && !pw.quedan(t)) return pr;
+    return pw;
+}
 
 // cada 2 ms: las grabaciones siguen al reloj de la obra
 fun void motor()
@@ -616,10 +651,26 @@ fun void pantallaTocar()
             }
         }
     }
+    // aviso "Prepárate" (igual que la app): franja naranja arriba
+    "" => string aviso; "" => string aviso2;
+    if (sala.corriendo && t < LARGO_WHITE && LARGO_WHITE - t <= AVISO_RED)
+    {
+        (p == pr ? "¡RED EN " + (Math.ceil(LARGO_WHITE - t) $ int) + "!" : "PREPÁRATE  ·  Red entra en " + (Math.ceil(LARGO_WHITE - t) $ int) + " s") => aviso;
+        NOMBRE_R[instR.val()] + ":  " + pr.primeras() => aviso2;
+    }
+    else if (sala.corriendo && t >= LARGO_WHITE && t < LARGO_WHITE + 2.5) "¡RED!" => aviso;
+    if (aviso != "")
+    {
+        UI_DrawList.addRectFilled(@(20, 70), @(anchoJuego - 20, aviso2 != "" ? 128 : 104), @(1.0, 0.62, 0.22, 0.95), 8.0, 0);
+        UI_DrawList.addText(@(36, 78), @(0, 0, 0, 1), aviso);
+        UI_DrawList.addText(@(37, 78), @(0, 0, 0, 1), aviso);          // (dos veces: más gruesa)
+        if (aviso2 != "") UI_DrawList.addText(@(36, 102), @(0.1, 0.05, 0, 1), aviso2);
+    }
     // texto central
     "" => string msj;
     if (!sala.corriendo) (sala.modo == 2 ? "Esperando al anfitrión" : "Presiona Empezar") => msj;
     else if (t < 0) "" + (Math.ceil(-t) $ int) => msj;
+    else if (p == pr && t < LARGO_WHITE) "" + (Math.ceil(LARGO_WHITE - t) $ int) => msj;
     else if (p.modo == -1) (t < LARGO_WHITE ? "No tocas en White - Red entra en " + reloj(LARGO_WHITE - t) : "No tocas en Red") => msj;
     else if (p.modo == 1) "Suena " + (t < LARGO_WHITE ? NOMBRE_W[instW.val()] : "") + "  -  volumen " + ((volLibre.val() * 100) $ int) + " % (flechas arriba/abajo)" => msj;
     else
@@ -704,6 +755,11 @@ fun void prueba(string quien)
         accionSolo(); 0 => instW.val; 0 => instR.val; accionTocar(); 1 => guia.val;
         sala.empezar(18.0); 8::second => now;
         <<< "PRUEBA_V2 solo: obra", tObra(), "aciertos", aciertos, "caja suena", pw.puerta.value() >>>;
+        // transición: la caja ya terminó, a 8 s de Red la pantalla pasa a Red
+        sala.empezar(LARGO_WHITE - 10.0); 3::second => now;
+        <<< "PRUEBA_V2 solo: obra", tObra(), "muestra", (parteActual() == pr ? "Red (adelantado)" : "White"), "| aviso:", NOMBRE_R[instR.val()] + ": " + pr.primeras() >>>;
+        9::second => now;
+        <<< "PRUEBA_V2 solo: obra", tObra(), "aciertos", aciertos, "órgano suena", pr.puerta.value() >>>;
         sala.empezar(LARGO_WHITE + 18.0); 6::second => now;
         <<< "PRUEBA_V2 solo: obra", tObra(), "aciertos", aciertos, "órgano suena", pr.puerta.value(), "pos", pr.buf.pos() / pr.frec + pr.desde >>>;
         accionDetener(); 1::second => now; GWindow.close();

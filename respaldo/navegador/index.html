@@ -83,6 +83,11 @@
 const AUDIO = {};
 const LARGO_WHITE = 154.0, LARGO_RED = 386.0, CUENTA = 3.0;
 const ANTES = 0.35, DESPUES = 0.50, TARDE_MAX = 2.5, JUNTAS = 0.35, COLA = 0.30;
+// "Prepárate" (igual que la app): el aviso aparece AVISO_RED s antes de Red; si el instrumento de White ya terminó, la
+// pantalla pasa a Red PREVIA_RED s antes y el primer bloque llega a la línea justo cuando Red entra
+const AVISO_RED = 15.0, PREVIA_RED = 8.0;
+const NOMBRES_NOTA = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
+const nombreNota = n => NOMBRES_NOTA[n % 12] + (Math.floor(n / 12) - 1);
 const W = [["Caja musical","caja",0], ["Zumbido","zumbido",1], ["Synth 1","sol",1], ["Ninguno","",-1]];
 const R = [["Órgano","organo",0], ["Violín","violin",0], ["Piano","piano",0], ["Cello","cello",0], ["Guitarra","guitarra",0],
            ["Batería","bateria",0], ["Synth (vibrato)","synth",0], ["Bajo","bajo",0], ["Ninguno","",-1]];
@@ -266,9 +271,17 @@ class Parte {
     if (!nombre || modo < 0) return;
     this.puerta = ctx.createGain(); this.puerta.gain.value = 0; this.vol = ctx.createGain(); this.puerta.connect(this.vol); this.vol.connect(salida);
     this.buffer = await decodificar(nombre);
-    if (modo === 0 && BLOQUES[nombre]) { this.teclas = BLOQUES[nombre].teclas; this.b = BLOQUES[nombre].b.map(x => ({ ini: x[0], fin: x[1], carril: x[2], ancho: x[3], estado: 0 })); }
+    if (modo === 0 && BLOQUES[nombre]) { this.teclas = BLOQUES[nombre].teclas; this.b = BLOQUES[nombre].b.map(x => ({ ini: x[0], fin: x[1], carril: x[2], ancho: x[3], nota: x[4] ?? 60, estado: 0 })); }
   }
   reiniciar() { this.b.forEach(x => x.estado = 0); this.abiertos = []; }
+  // las primeras teclas (para el aviso)
+  primeras() {
+    if (this.modo < 0) return "no tocas en Red";
+    if (this.modo === 1) return "suena sola (flechas ↑/↓ para el volumen)";
+    return this.b.slice(0, 3).map(x => this.teclas[x.carril] + (x.ancho === 2 ? " + " + this.teclas[x.carril + 1] : "") + " (" + nombreNota(x.nota) + ", en " + reloj2(x.ini) + ")").join("   ·   ");
+  }
+  // ¿todavía tiene bloques por tocar o sonando? (los libres suenan hasta el final)
+  quedan(t) { return this.modo === 1 || this.b.some(x => x.fin + 1 > t); }
   tarde(x) { return Math.max(DESPUES, Math.min(TARDE_MAX, 0.5 * (x.fin - x.ini))); }
   abrir(x, tp) { x.estado = 1; this.abiertos.push([Math.max(x.ini, tp), x.fin + COLA]); }
   abierta(t) { if (this.modo === 1) return true; if (this.modo !== 0) return false; return this.abiertos.some(a => t >= a[0] - 0.005 && t < a[1]); }
@@ -322,7 +335,12 @@ setInterval(() => {
 // ============================ JUEGO ====================================
 let pantalla = 0;
 const apretada = new Array(13).fill(false), apretadaEn = new Array(13).fill(0);
-function parteActual() { return tObra() < LARGO_WHITE ? pw : pr; }
+function parteActual() {
+  const t = tObra();
+  if (t >= LARGO_WHITE) return pr;
+  if (t >= LARGO_WHITE - PREVIA_RED && !pw.quedan(t)) return pr;   // la de White ya terminó: se ve Red antes
+  return pw;
+}
 function instTexto() { return W[$("instW").value][0] + " / " + R[$("instR").value][0]; }
 addEventListener("keydown", e => {
   if (pantalla !== 2) return;
@@ -434,9 +452,24 @@ function dibujar() {
       }
     }
   }
+  // aviso "Prepárate" (igual que la app)
+  let aviso = "", aviso2 = "";
+  if (sala.corriendo && t < LARGO_WHITE && LARGO_WHITE - t <= AVISO_RED) {
+    aviso = p === pr ? "¡RED EN " + Math.ceil(LARGO_WHITE - t) + "!" : "PREPÁRATE  ·  Red entra en " + Math.ceil(LARGO_WHITE - t) + " s";
+    aviso2 = R[$("instR").value][0] + ":  " + pr.primeras();
+  } else if (sala.corriendo && t >= LARGO_WHITE && t < LARGO_WHITE + 2.5) aviso = "¡RED!";
+  if (aviso) {
+    g.globalAlpha = 0.95; g.fillStyle = "#f29e38"; g.fillRect(20, 80, A - 40, aviso2 ? 92 : 56); g.globalAlpha = 1;
+    // la letra se achica sola si no cabe (pantallas angostas)
+    const ajustar = (txt, peso, max) => { let px = max; g.font = peso + " " + px + "px system-ui"; while (px > 9 && g.measureText(txt).width > A - 70) { px--; g.font = peso + " " + px + "px system-ui"; } };
+    g.fillStyle = "#111"; g.textAlign = "center";
+    ajustar(aviso, 800, 32); g.fillText(aviso, A / 2, 120);
+    if (aviso2) { ajustar(aviso2, 600, 17); g.fillText(aviso2, A / 2, 155); }
+  }
   let msj = "";
   if (!sala.corriendo) msj = sala.modo === 2 ? "Esperando al anfitrión" : "Presiona Empezar";
   else if (t < 0) msj = String(Math.ceil(-t));
+  else if (p === pr && t < LARGO_WHITE) msj = String(Math.ceil(LARGO_WHITE - t));
   else if (p.modo === -1) msj = t < LARGO_WHITE ? "No tocas en White · Red entra en " + reloj2(LARGO_WHITE - t) : "No tocas en Red";
   else if (p.modo === 1) msj = "Suena " + W[$("instW").value][0] + " · volumen " + Math.round(volLibre * 100) + " % (↑/↓)";
   else { const sig = p.b.find(b => b.ini > tp); if (sig && sig.ini - tp > 6) msj = "Entra en " + Math.floor(sig.ini - tp) + " s"; }
@@ -468,6 +501,8 @@ if (location.hash === "#prueba") (async () => {
     log("audio: caja " + (pw.buffer ? pw.buffer.duration.toFixed(0) + " s" : "NO") + ", piano " + (pr.buffer ? pr.buffer.duration.toFixed(0) + " s" : "NO") + " (cargó en " + ((performance.now() - t0) / 1000).toFixed(1) + " s) · audio " + ctx.state);
     $("guia").checked = true; accionEmpezar(); sala.inicio = reloj() - 20; await espera(4000);
     log("tocando: obra " + tObra().toFixed(1) + " s, aciertos " + aciertos + ", suena " + (pw.puerta.gain.value > 0.5));
+    sala.inicio = reloj() - (LARGO_WHITE - 10); await espera(3500);
+    log("transición: obra " + tObra().toFixed(1) + " · se ve " + (parteActual() === pr ? "Red (adelantado)" : "White") + " · aviso: " + R[$("instR").value][0] + ": " + pr.primeras());
     crearSala(); let visto = false; suscribir(BASE + "/salas", (t, m) => { if (m.id === sala.id) visto = true; });
     await espera(4000);
     log("sala por internet: " + (visto ? "OK" : "NO") + " · servidores " + servidoresArriba());
