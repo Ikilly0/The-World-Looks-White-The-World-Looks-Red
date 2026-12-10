@@ -67,6 +67,7 @@ if (me.args() > 0) me.arg(0) => miIp;
 // los argumentos, guardados al partir: dentro de un proceso lanzado con spork, me.arg() no los ve
 string ARGV[0];
 for (0 => int i; i < me.args(); i++) ARGV << me.arg(i);
+"" => string sufijoNombre;          // (prueba_invitado con varios clientes en un mismo computador: "Laptop 9-c3")
 if (miIp == "") "(desconocida: abre la app con tocar.bat o tocar.command)" => miIp;
 
 ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"] @=> string NOMBRES_NOTA[];
@@ -491,7 +492,7 @@ fun string nombreLaptop()
 {
     miIp.rfind(".") => int p;
     if (p < 0 || miIp.charAt(0) == '(') return "Laptop";
-    return "Laptop " + miIp.substring(p + 1);
+    return "Laptop " + miIp.substring(p + 1) + sufijoNombre;
 }
 UI_Bool guia(false);
 UI_Int velocidad(2);               // 0 = 50%, 1 = 75%, 2 = 100%
@@ -2132,9 +2133,11 @@ if (me.args() > 1 && me.arg(1) == "prueba_voz") spork ~ pruebaVoz();
 // el segundo de la obra, la diferencia con el reloj del anfitrión y lo que tarda el Wi-Fi. Graba pruebas/invitado.wav.
 fun void pruebaInvitado()
 {
-    0 => int w; 0 => int r;
+    0 => int w; 0 => int r; -1 => int k;
     if (ARGV.size() > 2) Std.atoi(ARGV[2]) => w;
     if (ARGV.size() > 3) Std.atoi(ARGV[3]) => r;
+    // varios clientes en el mismo computador (prueba de carga): cada uno con su nombre y su puerto
+    if (ARGV.size() > 4) { Std.atoi(ARGV[4]) => k; "-c" + k => sufijoNombre; 47901 + k => red.PUERTO_INVITADO; }
     1::second => now;
     now => time t0;
     accionBuscar();
@@ -2144,7 +2147,7 @@ fun void pruebaInvitado()
     <<< "INV entré a la sala de", red.ipAnfitrion, "en", (now - t0) / second, "s ·", red.resumen() >>>;
     w => instSeccion1.val; r => instSeccion2.val; 1 => guia.val;
     accionTocar();
-    dac => WvOut2 grab => blackhole; me.dir() + "pruebas/invitado.wav" => grab.wavFilename;
+    dac => WvOut2 grab => blackhole; me.dir() + "pruebas/invitado" + sufijoNombre + ".wav" => grab.wavFilename;
     0 => int antes;
     while (true)
     {
@@ -2183,6 +2186,8 @@ fun void pruebaAnfitrion()
     espera::second => now;
     accionEmpezar();
     <<< "ANF EMPEZAR dado, hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    // la canción parte red.retardo s después de Empezar: antes de eso todavía no está "tocando"
+    now => time tE; while (!reproduciendo && now - tE < 5::second) 50::ms => now;
     if (desde > 0) { (red.retardo + CUENTA_SEG + 0.5)::second => now; ponerObra(desde); <<< "ANF salté la obra a", desde >>>; }
     dac => WvOut2 grab => blackhole; me.dir() + "pruebas/anfitrion.wav" => grab.wavFilename;
     LARGO_WHITE + partDeInst(instDeRed(r)).largo + 2.0 => float fin;
