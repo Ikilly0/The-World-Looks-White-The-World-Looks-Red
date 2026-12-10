@@ -106,6 +106,16 @@ jobs:
           perl -e 'alarm 240; exec @ARGV' chuck --bufsize:512 app.ck:127.0.0.1:prueba_todo > app_todo.txt 2>&1; echo "terminó con código $?"
           grep -E "PRUEBA|rror" app_todo.txt | tail -30
           for f in pruebas/app_todo_*.wav; do [ -f "$f" ] && afinfo "$f" | grep -i duration; done
+          # pico de cada instrumento tocado en la app (2026-12-10: tocando solo, piano/guitarra/batería/bajo saturaban)
+          python3 - <<'EOF'
+          import glob, numpy as np, soundfile as sf
+          nombres = ["Órgano", "Violín", "Piano", "Cello", "Guitarra", "Batería", "Synth (vibrato)", "Bajo"]
+          for i, n in enumerate(nombres):
+              try: x, sr = sf.read(f"pruebas/app_todo_{i}.wav", dtype="float32")
+              except Exception as e: print(n, "sin grabación", e); continue
+              a = np.abs(x).max(1)
+              print(f"PICO {n}: {a.max():.2f} ({20*np.log10(a.max()+1e-9):+.1f} dB) | muestras sobre 0,99: {(a > 0.99).sum()}")
+          EOF
 
       # 2026-12-09 (Álvaro: "el órgano suena saturado", "el piano con estática", "uno se laggea"): era procesador.
       # Compara cuánto procesador gasta la app antes (commit 92a41b4) y ahora, en el mismo Mac y con el mismo buffer:
