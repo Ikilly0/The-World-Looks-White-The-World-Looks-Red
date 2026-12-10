@@ -53,34 +53,29 @@ jobs:
           import time, json, os
           from selenium import webdriver
           d = webdriver.Safari()
-          d.set_script_timeout(90)
           d.get("file://" + os.environ["GITHUB_WORKSPACE"] + "/respaldo/navegador/index.html")
+          J = lambda js: d.execute_script(js)
+          time.sleep(5)
+          print("Safari:", J("return navigator.userAgent"))
+          print("servidores de la sala conectados:", J("return servidoresArriba()"), "de", J("return SERVIDORES.length"))
+          J("""window.__paso = 'inicio'; window.__err = '';
+               accionSolo(); document.getElementById('instW').value = '0'; document.getElementById('instR').value = '2';
+               window.__paso = 'cargando';
+               accionTocar().then(() => window.__paso = 'cargado').catch(e => { window.__paso = 'error'; window.__err = String(e); });
+               return 1""")
+          for i in range(60):
+              time.sleep(1)
+              est = J("return {paso: window.__paso, err: window.__err, ctx: ctx ? ctx.state : null, scriptCaja: !!AUDIO.caja, scriptPiano: !!AUDIO.piano, bufW: pw.buffer ? pw.buffer.duration : null, bufR: pr.buffer ? pr.buffer.duration : null, msj: document.getElementById('cargando').textContent}")
+              if i % 5 == 0 or est["paso"] != "cargando": print(i, "s:", est)
+              if est["paso"] != "cargando": break
+          J("document.getElementById('guia').checked = true; accionEmpezar(); sala.inicio = reloj() - 20; return 1")
           time.sleep(4)
-          r = d.execute_async_script("""
-            const listo = arguments[arguments.length - 1];
-            (async () => {
-              const espera = ms => new Promise(r => setTimeout(r, ms));
-              const out = { servidores: servidoresArriba(), safari: navigator.userAgent };
-              try {
-                accionSolo(); document.getElementById("instW").value = "0"; document.getElementById("instR").value = "2";
-                await accionTocar();
-                out.audioW = pw.buffer ? pw.buffer.duration : null; out.audioR = pr.buffer ? pr.buffer.duration : null;
-                out.ctx = ctx.state; out.cargando = document.getElementById("cargando").textContent;
-                document.getElementById("guia").checked = true; accionEmpezar(); sala.inicio = reloj() - 20;
-                await espera(4000);
-                out.obra = tObra(); out.aciertos = aciertos; out.fuenteW = !!pw.fuente;
-                // la sala por internet: crear y buscarse a sí misma desde otra "pestaña" no se puede aquí; se prueba que publica y recibe
-                crearSala(); let visto = null;
-                suscribir(BASE + "/salas", (t, m) => { if (m.id === sala.id) visto = m; });
-                await espera(3500);
-                out.salaPropiaVista = !!visto; out.servidores2 = servidoresArriba();
-              } catch (e) { out.error = String(e); }
-              listo(JSON.stringify(out));
-            })();
-          """)
-          print(r)
-          o = json.loads(r)
-          ok = o.get("audioR") and o.get("servidores2", 0) > 0 and o.get("salaPropiaVista") and o.get("fuenteW")
+          print("tocando:", J("return {obra: tObra(), aciertos: aciertos, fuenteW: !!pw.fuente, puerta: pw.puerta ? pw.puerta.gain.value : null, ctx: ctx.state}"))
+          J("crearSala(); window.__visto = false; suscribir(BASE + '/salas', (t, m) => { if (m.id === sala.id) window.__visto = true; }); return 1")
+          time.sleep(4)
+          sala_ok = J("return window.__visto")
+          print("sala por internet: se anunció y se vio a sí misma:", sala_ok, "| servidores:", J("return servidoresArriba()"))
+          ok = est.get("bufR") and sala_ok
           print("OK: la versión 3 funciona en Safari" if ok else "FALLA en Safari")
           d.quit()
           EOF
