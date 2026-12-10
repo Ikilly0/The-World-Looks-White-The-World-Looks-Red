@@ -4,8 +4,23 @@
     {
       "name": "editor-notas",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["editor/servidor.py", "8765"],
+      "runtimeArgs": [
+        "editor/servidor.py",
+        "8765"
+      ],
       "port": 8765
+    },
+    {
+      "name": "v3-navegador",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777",
+        "--directory",
+        "respaldo/navegador"
+      ],
+      "port": 8777
     }
   ]
 }

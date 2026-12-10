@@ -1,0 +1,38 @@
+#!/bin/bash
+# Orquesta TWLR v2.app: la VERSIÓN 2 "liviana" de respaldo (respaldo/liviana.ck): suenan las partes ya grabadas,
+# pantalla 2D simple y otra forma de sincronizar la sala (ver el encabezado de liviana.ck).
+#  - Versión completa (portafolio): todo adentro: Contents/Resources/obra (liviana.ck, partes, bloques) y
+#    Contents/Resources/chuck (ChucK + ChuGL). No depende de la versión 1.
+#  - Versión de desarrollo (repo de la app): usa la carpeta respaldo/ de al lado y el ChucK de "Orquesta TWLR.app".
+AQUI="$(cd "$(dirname "$0")" && pwd)"
+RES="$(cd "$AQUI/../Resources" && pwd)"
+FUERA="$(cd "$AQUI/../../.." && pwd)"            # la carpeta que tiene la .app
+if [ -f "$RES/obra/liviana.ck" ]; then CARPETA="$RES/obra"; else CARPETA="$FUERA/respaldo"; fi
+LOG="$HOME/Library/Logs/Orquesta TWLR v2.log"
+mkdir -p "$HOME/Library/Logs"
+aviso() { osascript -e "display alert \"Orquesta TWLR v2\" message \"$1\"" >/dev/null 2>&1; }
+
+cd "$CARPETA" 2>/dev/null || { aviso "No encuentro la versión 2 (liviana.ck). Vuelve a bajar la app completa."; exit 1; }
+[ -f liviana.ck ] || { aviso "No encuentro la versión 2 (liviana.ck). Vuelve a bajar la app completa."; exit 1; }
+
+# ChucK: el de adentro; si no, el de la versión 1 al lado; si no, el instalado
+CHUCKDIR=""
+for d in "$RES/chuck" "$FUERA/Orquesta TWLR.app/Contents/Resources/chuck"; do [ -z "$CHUCKDIR" ] && [ -x "$d/chuck" ] && CHUCKDIR="$d"; done
+EXTRA=()
+if [ -n "$CHUCKDIR" ]; then
+  CHUCK="$CHUCKDIR/chuck"; EXTRA=("--chugin-path-system:$CHUCKDIR/chugins")
+else
+  CHUCK="$(command -v chuck)"
+  for c in /usr/local/bin/chuck /opt/homebrew/bin/chuck; do [ -z "$CHUCK" ] && [ -x "$c" ] && CHUCK="$c"; done
+fi
+[ -n "$CHUCK" ] || { aviso "No encontré ChucK. Usa la versión 3 (navegador) o instala ChucK desde chuck.stanford.edu/release."; exit 1; }
+
+MIIP="$(ipconfig getifaddr en0 2>/dev/null)"
+[ -z "$MIIP" ] && MIIP="$(ipconfig getifaddr en1 2>/dev/null)"
+[ -z "$MIIP" ] && MIIP="$(route -n get default 2>/dev/null | awk '/interface:/{print $2}' | xargs -I{} ipconfig getifaddr {} 2>/dev/null)"
+[ -z "$MIIP" ] && MIIP="127.0.0.1"
+
+MODO=""
+case "$1" in prueba_*) MODO=":$1" ;; esac
+{ echo "=== $(date)  versión 2  carpeta: $CARPETA  chuck: $CHUCK  ip: $MIIP"; } > "$LOG"
+exec "$CHUCK" "${EXTRA[@]}" --bufsize:512 "liviana.ck:$MIIP$MODO" >> "$LOG" 2>&1

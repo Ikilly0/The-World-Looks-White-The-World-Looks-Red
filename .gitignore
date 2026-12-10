@@ -15,3 +15,10 @@ entrega_T3/*.zip
 # editor de notas: datos sacados de la grabación (espectro) y el historial de cambios
 editor/datos/espectro.*
 editor/datos/historial/
+
+# respaldo: grabaciones intermedias (las partes finales sí van: respaldo/partes, respaldo/navegador/audio)
+respaldo/tmp/
+!respaldo/partes/*.wav
+# ...salvo el zumbido: sale de la grabación original (igual que muestras/zumbido; solo va en el T3 del curso)
+respaldo/partes/zumbido.wav
+respaldo/navegador/audio/zumbido.js

@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orquesta TWLR - versión 3</title>
+<!--
+  ORQUESTA TWLR - VERSIÓN 3 "NAVEGADOR" (respaldo; 2026-12-10, pedido de Álvaro: 3 versiones con approaches distintos,
+  todas con sala automática por red).
+  Distinta de las versiones 1 y 2 (ChucK) en todo:
+   - Corre en Safari (o cualquier navegador): no usa ChucK ni ChuGL. Doble clic en este archivo.
+   - SONIDO: las partes grabadas (audio/*.js, AAC) con el motor de audio del navegador (Web Audio). Apretar un bloque
+     abre la grabación de ese tramo.
+   - RED: por INTERNET, con servidores públicos MQTT (2 a la vez: HiveMQ y EMQX; basta que funcione uno).
+     Sirve aunque la Wi-Fi no deje que los laptops se vean entre sí (pasa en redes de universidades), pero necesita
+     internet. La sala sincroniza con el reloj del Mac + la diferencia con el reloj del anfitrión (medida con cada mensaje).
+  Lo que viaja: el nombre de la sala, "Laptop N", el instrumento elegido y la hora. Nada más.
+-->
+<style>
+  :root { --fondo:#15161b; --panel:#1f2129; --texto:#e8e8ee; --suave:#9a9cab; --acento:#e0703a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:15px -apple-system, system-ui, sans-serif; overflow:hidden; }
+  .centro { max-width:520px; margin:6vh auto; background:var(--panel); padding:22px 26px; border-radius:12px; }
+  h1 { font-size:20px; margin:0 0 6px; } h2 { font-size:14px; color:var(--suave); margin:18px 0 8px; text-transform:uppercase; letter-spacing:.06em; }
+  button { width:100%; padding:11px; margin:4px 0; font-size:15px; border:0; border-radius:8px; background:#363a48; color:var(--texto); cursor:pointer; }
+  button:hover { background:#454a5c; } button.prim { background:var(--acento); color:#111; font-weight:600; }
+  select, input { width:100%; padding:8px; font-size:15px; border-radius:6px; border:1px solid #444; background:#111; color:var(--texto); }
+  .nota { color:var(--suave); font-size:13px; margin:6px 0; white-space:pre-line; }
+  #juego { position:fixed; inset:0; display:none; }
+  #lienzo { position:absolute; left:0; top:0; }
+  #panel { position:absolute; right:0; top:0; bottom:0; width:30%; min-width:260px; background:var(--panel); padding:14px; overflow:auto; }
+  input[type=range] { padding:0; }
+  .fila { display:flex; gap:8px; align-items:center; } .fila span { min-width:120px; font-size:13px; }
+</style>
+</head>
+<body>
+<div id="inicio" class="centro">
+  <h1>The World Looks White / Red · versión 3</h1>
+  <div class="nota">Respaldo en el navegador: partes grabadas, sala por internet.</div>
+  <h2>Practicar</h2>
+  <button onclick="accionSolo()">Tocar solo</button>
+  <h2>Tocar en red (con internet)</h2>
+  <button onclick="accionCrear()">Crear sala</button>
+  <button onclick="accionBuscar()">Unirse a sala</button>
+  <div id="buscando" class="nota"></div>
+  <div id="salas"></div>
+  <div class="nota" id="estadoRed"></div>
+  <h2>Tu nombre</h2>
+  <input id="nombre" onchange="guardarNombre()">
+</div>
+
+<div id="elegir" class="centro" style="display:none">
+  <h1>Elige tus instrumentos</h1>
+  <h2>Sección 1 · White</h2><select id="instW"></select>
+  <h2>Sección 2 · Red</h2><select id="instR"></select>
+  <button class="prim" style="margin-top:16px" onclick="accionTocar()">Tocar</button>
+  <div id="avisoElegir" class="nota"></div>
+  <div class="nota">Bloques: aprietas la tecla y suena ese tramo. Zumbido y Synth 1 suenan solos; con las flechas ↑/↓ subes o bajas su volumen.</div>
+  <div id="salaElegir"></div>
+  <button onclick="accionInicio()">Volver al inicio</button>
+</div>
+
+<div id="juego">
+  <canvas id="lienzo"></canvas>
+  <div id="panel">
+    <div id="titulo" style="font-weight:600"></div>
+    <div id="botonesObra"></div>
+    <div class="nota" id="relojTxt"></div>
+    <label class="nota"><input type="checkbox" id="guia" style="width:auto"> Guía: la app aprieta por ti</label>
+    <div class="nota" id="puntaje"></div>
+    <div class="fila"><span>Volumen</span><input type="range" id="volumen" min="0" max="1.5" step="0.01" value="1"></div>
+    <div class="fila"><span>Caída</span><input type="range" id="caida" min="60" max="300" step="1" value="140"></div>
+    <div id="salaJuego"></div>
+    <button onclick="volverElegir()">Volver a elegir</button>
+    <button onclick="accionInicio()">Volver al inicio</button>
+    <div class="nota" id="cargando"></div>
+  </div>
+</div>
+
+<script src="bloques.js"></script>
+<script>
+// ============================ DATOS ====================================
+const AUDIO = {};
+const LARGO_WHITE = 154.0, LARGO_RED = 386.0, CUENTA = 3.0;
+const ANTES = 0.35, DESPUES = 0.50, TARDE_MAX = 2.5, JUNTAS = 0.35, COLA = 0.30;
+const W = [["Caja musical","caja",0], ["Zumbido","zumbido",1], ["Synth 1","sol",1], ["Ninguno","",-1]];
+const R = [["Órgano","organo",0], ["Violín","violin",0], ["Piano","piano",0], ["Cello","cello",0], ["Guitarra","guitarra",0],
+           ["Batería","bateria",0], ["Synth (vibrato)","synth",0], ["Bajo","bajo",0], ["Ninguno","",-1]];
+// teclas por posición física (como la app): la de la izquierda del 1 en Mac con teclado español llega como IntlBackslash
+const CODIGOS = [["Backquote","IntlBackslash"],["Digit1"],["Digit2"],["Digit3"],["Digit4"],["Digit5"],["Digit6"],["Digit7"],["Digit8"],["Digit9"],["Digit0"],["Minus"],["Equal"]];
+const $ = id => document.getElementById(id);
+W.forEach((x,i) => $("instW").add(new Option(x[0], i)));
+R.forEach((x,i) => $("instR").add(new Option(x[0], i)));
+
+// nombre de este laptop (se guarda en el navegador)
+function nombrePorDefecto() { return "Laptop " + (100 + Math.floor(Math.random() * 900)); }
+let miNombre = localStorage.getItem("twlr_nombre") || nombrePorDefecto();
+localStorage.setItem("twlr_nombre", miNombre);
+$("nombre").value = miNombre;
+function guardarNombre() { miNombre = $("nombre").value.trim() || nombrePorDefecto(); localStorage.setItem("twlr_nombre", miNombre); }
+const UID = Math.random().toString(36).slice(2, 10);
+
+// ============================ RELOJ ====================================
+// reloj del Mac en segundos, suave (performance.now) y anclado a la hora real
+const relojBase = Date.now() / 1000 - performance.now() / 1000;
+const reloj = () => relojBase + performance.now() / 1000;
+
+// ============================ MQTT (mínimo, sobre WebSocket) ===========
+// Solo lo necesario de MQTT 3.1.1: conectar, suscribirse, publicar (QoS 0) y ping. Se conecta a los servidores públicos
+// a la vez y publica en todos los que estén arriba; los mensajes repetidos se ignoran (cada uno lleva un id).
+// (test.mosquitto.org:8081 se probó el 2026-12-10 y no respondía: quedan dos; basta que funcione uno)
+const SERVIDORES = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+const BASE = "orquesta-twlr-uc-2026/v3";
+const te = new TextEncoder(), td = new TextDecoder();
+function strMqtt(s) { const b = te.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+function largoMqtt(n) { const r = []; do { let x = n % 128; n = Math.floor(n / 128); if (n > 0) x |= 128; r.push(x); } while (n > 0); return r; }
+function paquete(tipo, cuerpo) { return new Uint8Array([tipo, ...largoMqtt(cuerpo.length), ...cuerpo]); }
+class Conexion {
+  constructor(url, alMensaje) { this.url = url; this.alMensaje = alMensaje; this.ok = false; this.subs = new Set(); this.buf = new Uint8Array(0); this.pid = 1; this.abrir(); }
+  abrir() {
+    this.ok = false;
+    try { this.ws = new WebSocket(this.url, "mqtt"); } catch (e) { setTimeout(() => this.abrir(), 3000); return; }
+    this.ws.binaryType = "arraybuffer";
+    this.ws.onopen = () => {
+      const cid = "twlr-" + UID + "-" + Math.random().toString(36).slice(2, 6);
+      this.ws.send(paquete(0x10, [...strMqtt("MQTT"), 4, 0x02, 0, 30, ...strMqtt(cid)]));
+    };
+    this.ws.onmessage = ev => this.recibir(new Uint8Array(ev.data));
+    this.ws.onclose = () => { this.ok = false; clearInterval(this.pingT); setTimeout(() => this.abrir(), 2000); };
+    this.ws.onerror = () => {};
+  }
+  recibir(datos) {
+    const b = new Uint8Array(this.buf.length + datos.length); b.set(this.buf); b.set(datos, this.buf.length); this.buf = b;
+    while (this.buf.length >= 2) {
+      let mult = 1, largo = 0, i = 1, byte;
+      do { if (i >= this.buf.length) return; byte = this.buf[i++]; largo += (byte & 127) * mult; mult *= 128; } while (byte & 128);
+      if (this.buf.length < i + largo) return;
+      const tipo = this.buf[0], cuerpo = this.buf.slice(i, i + largo);
+      this.buf = this.buf.slice(i + largo);
+      if ((tipo & 0xF0) === 0x20) { this.ok = true; for (const t of this.subs) this.suscribirAhora(t); this.pingT = setInterval(() => this.ws.send(new Uint8Array([0xC0, 0])), 20000); }
+      else if ((tipo & 0xF0) === 0x30) {
+        const lt = (cuerpo[0] << 8) | cuerpo[1];
+        const topico = td.decode(cuerpo.slice(2, 2 + lt));
+        let p = 2 + lt; if (tipo & 0x06) p += 2;
+        try { this.alMensaje(topico, JSON.parse(td.decode(cuerpo.slice(p)))); } catch (e) {}
+      }
+    }
+  }
+  suscribir(t) { this.subs.add(t); if (this.ok) this.suscribirAhora(t); }
+  suscribirAhora(t) { this.pid = (this.pid % 60000) + 1; this.ws.send(paquete(0x82, [this.pid >> 8, this.pid & 255, ...strMqtt(t), 0])); }
+  publicar(t, obj) { if (!this.ok) return; this.ws.send(paquete(0x30, [...strMqtt(t), ...te.encode(JSON.stringify(obj))])); }
+}
+const vistos = new Map();   // id de mensaje -> hora (para ignorar repetidos)
+const manejadores = {};
+function alMensaje(topico, m) {
+  if (!m || !m.mid || vistos.has(m.mid)) return;
+  vistos.set(m.mid, reloj());
+  if (vistos.size > 3000) for (const [k, v] of vistos) if (reloj() - v > 30) vistos.delete(k);
+  for (const pre in manejadores) if (topico.startsWith(pre)) manejadores[pre](topico, m);
+}
+const conexiones = SERVIDORES.map(u => new Conexion(u, alMensaje));
+function publicar(t, obj) { obj.mid = UID + Math.random().toString(36).slice(2, 9); conexiones.forEach(c => c.publicar(t, obj)); }
+function suscribir(t, f) { manejadores[t.replace("#", "")] = f; conexiones.forEach(c => c.suscribir(t)); }
+function servidoresArriba() { return conexiones.filter(c => c.ok).length; }
+
+// ============================ SALA =====================================
+const sala = { modo: 0, id: "", conectado: false, corriendo: false, inicio: 0, offset: 0, rtt: -1, med: [], ultima: 0,
+               miVol: 1, lista: [], volGuardado: {}, salas: {}, buscando: false, estado: "" };
+// tiempo de la obra (s): reloj del anfitrión - hora en que la obra estuvo en 0
+function tObra() {
+  if (!sala.corriendo) return -1000;
+  return (sala.modo === 2 ? reloj() + sala.offset : reloj()) - sala.inicio;
+}
+function codigoSala() { const l = "ABCDEFGHJKLMNPQRSTUVWXYZ"; let s = ""; for (let i = 0; i < 4; i++) s += l[Math.floor(Math.random() * l.length)]; return s; }
+
+// --- anfitrión ---
+function crearSala() {
+  if (sala.modo === 1 && sala.id) return;
+  sala.modo = 1; sala.id = codigoSala(); sala.conectado = true;
+  sala.lista = [{ nombre: miNombre, inst: "-", visto: reloj(), vol: 1, uid: UID }];
+  suscribir(BASE + "/s/" + sala.id + "/hola", (t, m) => {
+    if (sala.modo !== 1) return;
+    let g = sala.lista.find(x => x.uid === m.uid);
+    if (!g) { g = { nombre: m.nombre, uid: m.uid, vol: sala.volGuardado[m.nombre] ?? 1 }; sala.lista.push(g); sala.estado = m.nombre + " se unió"; }
+    g.nombre = m.nombre; g.inst = m.inst; g.visto = reloj();
+    publicar(BASE + "/s/" + sala.id + "/estado/" + m.uid, { corriendo: sala.corriendo, inicio: sala.inicio, t1: m.t1, th: reloj(), vol: g.vol });
+  });
+  suscribir(BASE + "/s/" + sala.id + "/chao", (t, m) => { sala.lista = sala.lista.filter(x => x.uid !== m.uid || x.uid === UID); });
+  sala.estado = "Sala " + sala.id + " creada. Los demás aprietan \"Unirse a sala\".";
+}
+setInterval(() => {          // anfitrión: se anuncia, reparte la lista y olvida a quien no aparece hace 8 s
+  if (sala.modo !== 1) return;
+  sala.lista[0].inst = instTexto(); sala.lista[0].nombre = miNombre; sala.lista[0].visto = reloj();
+  sala.lista = sala.lista.filter(x => reloj() - x.visto < 8);
+  publicar(BASE + "/salas", { id: sala.id, nombre: miNombre, n: sala.lista.length });
+  publicar(BASE + "/s/" + sala.id + "/lista", { lista: sala.lista.map(x => x.nombre + "  →  " + (x.inst || "-")).join("\n") });
+}, 1000);
+
+// --- invitado ---
+function buscarSalas() {
+  sala.salas = {}; sala.buscando = true;
+  suscribir(BASE + "/salas", (t, m) => { if (m.id && (sala.modo !== 1 || m.id !== sala.id)) sala.salas[m.id] = { nombre: m.nombre, n: m.n, visto: reloj() }; });
+  // termina a los 3,5 s, o antes si ya respondió una sala (el anfitrión se anuncia cada 1 s)
+  const t0 = reloj();
+  const fin = setInterval(() => { if (reloj() - t0 > 3.5 || (Object.keys(sala.salas).length > 0 && reloj() - t0 > 1.3)) { sala.buscando = false; clearInterval(fin); } }, 100);
+}
+function unirse(id) {
+  sala.modo = 2; sala.id = id; sala.conectado = false; sala.med = []; sala.corriendo = false; sala.ultima = reloj();
+  sala.estado = "Conectando con la sala " + id + "...";
+  suscribir(BASE + "/s/" + id + "/estado/" + UID, (t, m) => {
+    if (sala.modo !== 2 || sala.id !== id) return;     // (salió de la sala: un mensaje atrasado no cuenta)
+    const t2 = reloj(), rtt = t2 - m.t1;
+    if (rtt < 0 || rtt > 5) return;
+    sala.med.push({ rtt, off: m.th - (m.t1 + t2) / 2 }); if (sala.med.length > 10) sala.med.shift();
+    const mejor = sala.med.reduce((a, b) => b.rtt < a.rtt ? b : a);
+    sala.offset = mejor.off; sala.rtt = mejor.rtt;
+    sala.corriendo = m.corriendo; sala.inicio = m.inicio; sala.miVol = m.vol; sala.ultima = reloj();
+    if (!sala.conectado) { sala.conectado = true; sala.estado = "Conectado a la sala " + id; }
+  });
+  suscribir(BASE + "/s/" + id + "/lista", (t, m) => { sala.listaTexto = m.lista; });
+}
+setInterval(() => {          // invitado: 3 veces por segundo se presenta y mide el reloj del anfitrión
+  if (sala.modo !== 2) return;
+  publicar(BASE + "/s/" + sala.id + "/hola", { nombre: miNombre, inst: instTexto(), uid: UID, t1: reloj() });
+  if (sala.conectado && reloj() - sala.ultima > 4) { sala.conectado = false; sala.estado = "Se perdió la conexión: reconectando..."; }
+}, 333);
+function salirSala() {
+  if (sala.modo === 2) publicar(BASE + "/s/" + sala.id + "/chao", { uid: UID });
+  if (sala.modo === 2) { sala.modo = 0; sala.conectado = false; sala.corriendo = false; sala.miVol = 1; }
+}
+
+// ============================ AUDIO ====================================
+let ctx = null, salida = null;
+function audioListo() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+    const lim = ctx.createDynamicsCompressor();     // red de seguridad: nada pasa del máximo
+    lim.threshold.value = -1; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.15;
+    salida = ctx.createGain(); salida.connect(lim); lim.connect(ctx.destination);
+  }
+  if (ctx.state !== "running") ctx.resume();
+}
+// hora del reloj -> hora del audio
+function ctxDe(relojSeg) {
+  const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  if (ts && ts.performanceTime) return ts.contextTime + (relojSeg - (relojBase + ts.performanceTime / 1000));
+  return ctx.currentTime + (relojSeg - reloj());
+}
+function cargarScript(nombre) {
+  return new Promise((ok, mal) => {
+    if (AUDIO[nombre]) return ok();
+    const s = document.createElement("script"); s.src = "audio/" + nombre + ".js"; s.onload = ok; s.onerror = mal; document.head.appendChild(s);
+  });
+}
+async function decodificar(nombre) {
+  await cargarScript(nombre);
+  const b64 = AUDIO[nombre].split(",").pop();
+  const bin = atob(b64); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return await new Promise((ok, mal) => ctx.decodeAudioData(u.buffer, ok, mal));
+}
+class Parte {
+  constructor() { this.buffer = null; this.modo = -1; this.desde = 0; this.b = []; this.teclas = []; this.abiertos = []; this.fuente = null; this.fuenteInicio = 0; }
+  async cargar(nombre, modo, desde) {
+    this.parar(); this.modo = modo; this.desde = desde; this.b = []; this.teclas = []; this.abiertos = []; this.buffer = null;
+    if (!nombre || modo < 0) return;
+    this.puerta = ctx.createGain(); this.puerta.gain.value = 0; this.vol = ctx.createGain(); this.puerta.connect(this.vol); this.vol.connect(salida);
+    this.buffer = await decodificar(nombre);
+    if (modo === 0 && BLOQUES[nombre]) { this.teclas = BLOQUES[nombre].teclas; this.b = BLOQUES[nombre].b.map(x => ({ ini: x[0], fin: x[1], carril: x[2], ancho: x[3], estado: 0 })); }
+  }
+  reiniciar() { this.b.forEach(x => x.estado = 0); this.abiertos = []; }
+  tarde(x) { return Math.max(DESPUES, Math.min(TARDE_MAX, 0.5 * (x.fin - x.ini))); }
+  abrir(x, tp) { x.estado = 1; this.abiertos.push([Math.max(x.ini, tp), x.fin + COLA]); }
+  abierta(t) { if (this.modo === 1) return true; if (this.modo !== 0) return false; return this.abiertos.some(a => t >= a[0] - 0.005 && t < a[1]); }
+  bloquePara(c, t) {
+    let mejor = null, dm = 999;
+    for (const x of this.b) {
+      if (x.estado !== 0) continue;
+      if (x.carril !== c && !(x.ancho === 2 && x.carril + 1 === c)) continue;
+      if (t < x.ini - ANTES || t > x.ini + this.tarde(x)) continue;
+      const d = Math.abs(t - x.ini); if (d < dm) { dm = d; mejor = x; }
+    }
+    return mejor;
+  }
+  parar() { if (this.fuente) { try { this.fuente.stop(); } catch (e) {} this.fuente = null; } }
+  // cada 20 ms: la grabación sigue al reloj de la obra (si se corre más de 60 ms, se reubica) y la puerta, a los bloques
+  seguir(tObraSeg, corriendo) {
+    if (!this.buffer) return;
+    const t = tObraSeg - this.desde;
+    if (!corriendo || t >= this.buffer.duration) { this.parar(); if (this.puerta) this.puerta.gain.setTargetAtTime(0, ctx.currentTime, 0.01); return; }
+    // la obra (reloj) en este momento del audio
+    const ahoraCtx = ctx.currentTime, tAhora = t;
+    if (this.fuente) {
+      const pos = (ahoraCtx - this.fuenteInicio);                   // segundo de la parte que suena según el audio
+      const esperado = tObraSeg - this.desde;
+      if (Math.abs(pos - esperado) > 0.06) this.parar();
+    }
+    if (!this.fuente && t > -1.0) {
+      const f = ctx.createBufferSource(); f.buffer = this.buffer; f.connect(this.puerta);
+      const cuandoCtx = ctxDe(reloj() + Math.max(0, -t) + 0.05);      // un poquito adelante para que el audio alcance
+      const offsetSeg = Math.max(0, t) + 0.05 + (t < 0 ? 0 : 0);
+      const desdeSeg = t < 0 ? 0 : t + 0.05;
+      f.start(cuandoCtx, desdeSeg);
+      this.fuente = f; this.fuenteInicio = cuandoCtx - desdeSeg;
+    }
+    // puerta: lo que corresponde 20 ms adelante, programado con precisión
+    const cuando = ctxDe(reloj() + 0.02);
+    this.puerta.gain.setTargetAtTime(this.abierta(t + 0.02) ? 1 : 0, cuando, 0.004);
+  }
+}
+const pw = new Parte(), pr = new Parte();
+let volLibre = 1.0, aciertos = 0, perdidos = 0;
+setInterval(() => {
+  if (!ctx) return;
+  const t = tObra(), c = pantalla === 2 && sala.corriendo;
+  pw.seguir(t, c); pr.seguir(t, c);
+  const v = parseFloat($("volumen").value) * (sala.modo === 2 ? sala.miVol : (sala.modo === 1 ? sala.lista[0].vol : 1));
+  if (pw.vol) pw.vol.gain.value = v * (pw.modo === 1 ? volLibre : 1);
+  if (pr.vol) pr.vol.gain.value = v * (pr.modo === 1 ? volLibre : 1);
+}, 20);
+
+// ============================ JUEGO ====================================
+let pantalla = 0;
+const apretada = new Array(13).fill(false), apretadaEn = new Array(13).fill(0);
+function parteActual() { return tObra() < LARGO_WHITE ? pw : pr; }
+function instTexto() { return W[$("instW").value][0] + " / " + R[$("instR").value][0]; }
+addEventListener("keydown", e => {
+  if (pantalla !== 2) return;
+  if (e.code === "ArrowUp") { volLibre = Math.min(1.5, volLibre + 0.05); e.preventDefault(); return; }
+  if (e.code === "ArrowDown") { volLibre = Math.max(0, volLibre - 0.05); e.preventDefault(); return; }
+  const c = CODIGOS.findIndex(x => x.includes(e.code));
+  if (c < 0 || e.repeat) return;
+  e.preventDefault();
+  apretada[c] = true; apretadaEn[c] = reloj();
+  if (!sala.corriendo) return;
+  const p = parteActual(), tp = tObra() - p.desde;
+  const x = p.bloquePara(c, tp);
+  if (!x) return;
+  if (x.ancho === 1) { p.abrir(x, tp); aciertos++; }
+  else { const otra = c === x.carril ? c + 1 : x.carril; if (apretada[otra] || reloj() - apretadaEn[otra] < JUNTAS) { p.abrir(x, tp); aciertos++; } }
+});
+addEventListener("keyup", e => { const c = CODIGOS.findIndex(x => x.includes(e.code)); if (c >= 0) apretada[c] = false; });
+function guiaYPerdidos() {
+  if (!sala.corriendo) return;
+  const p = parteActual(), tp = tObra() - p.desde;
+  for (const x of p.b) {
+    if (x.estado !== 0) continue;
+    if ($("guia").checked && tp >= x.ini && tp <= x.ini + p.tarde(x)) { p.abrir(x, tp); aciertos++; }
+    else if (tp > x.ini + p.tarde(x)) { x.estado = 2; perdidos++; }
+  }
+}
+
+// ============================ PANTALLAS ================================
+function mostrar(n) { pantalla = n; $("inicio").style.display = n === 0 ? "" : "none"; $("elegir").style.display = n === 1 ? "" : "none"; $("juego").style.display = n === 2 ? "block" : "none"; }
+function accionSolo() { audioListo(); sala.modo = 0; mostrar(1); }
+function accionCrear() { audioListo(); crearSala(); mostrar(1); }
+let idBusqueda = 0;
+function accionBuscar() {
+  audioListo(); buscarSalas(); const mi = ++idBusqueda;
+  const t = setInterval(() => {
+    if (mi !== idBusqueda) { clearInterval(t); return; }
+    const ids = Object.keys(sala.salas).filter(k => reloj() - sala.salas[k].visto < 3);
+    $("buscando").textContent = (sala.buscando ? "Buscando salas... " : "") + ids.length + " sala(s) encontrada(s). Servidores conectados: " + servidoresArriba() + " de " + SERVIDORES.length;
+    $("salas").innerHTML = "";
+    ids.forEach(k => { const b = document.createElement("button"); b.textContent = "Entrar a la sala " + k + " (" + sala.salas[k].nombre + ", " + sala.salas[k].n + ")"; b.onclick = () => { clearInterval(t); accionUnirse(k); }; $("salas").appendChild(b); });
+    if (!sala.buscando) {
+      if (ids.length === 1 && pantalla === 0) { clearInterval(t); accionUnirse(ids[0]); }   // una sola: entra sola
+      else if (ids.length === 0) { clearInterval(t); $("buscando").textContent = "No encontré ninguna sala (servidores conectados: " + servidoresArriba() + " de " + SERVIDORES.length + "). ¿Hay internet?"; }
+    }
+  }, 250);
+}
+function accionUnirse(id) { unirse(id); mostrar(1); }
+async function accionTocar() {
+  audioListo();
+  const w = +$("instW").value, r = +$("instR").value;
+  if (W[w][2] < 0 && R[r][2] < 0) { $("avisoElegir").textContent = "Elegiste Ninguno en las dos: elige un instrumento en al menos una."; return; }
+  mostrar(2); $("cargando").textContent = "Cargando sonidos...";
+  try { await pw.cargar(W[w][1], W[w][2], 0); await pr.cargar(R[r][1], R[r][2], LARGO_WHITE); $("cargando").textContent = ""; }
+  catch (e) { $("cargando").textContent = "No pude cargar los sonidos: " + e; }
+  aciertos = 0; perdidos = 0;
+}
+function accionEmpezar() { pw.reiniciar(); pr.reiniciar(); aciertos = 0; perdidos = 0; sala.inicio = reloj() + CUENTA; sala.corriendo = true; }
+function accionDetener() { sala.corriendo = false; }
+function volverElegir() { if (sala.modo !== 2) sala.corriendo = false; mostrar(1); }
+function accionInicio() { if (sala.modo !== 2) sala.corriendo = false; salirSala(); if (sala.modo !== 1) sala.modo = 0; mostrar(0); }
+function textoSala() {
+  if (sala.modo === 0) return "";
+  let h = "<h2>" + (sala.modo === 1 ? "Tu sala " + sala.id + " (eres el anfitrión)" : "Sala " + sala.id) + "</h2><div class='nota'>" + sala.estado +
+          " · servidores: " + servidoresArriba() + " de " + SERVIDORES.length + (sala.modo === 2 && sala.rtt >= 0 ? " · viaje " + Math.round(sala.rtt * 1000) + " ms" : "") + "</div>";
+  if (sala.modo === 1) sala.lista.forEach((x, i) => { h += "<div class='fila'><span>" + x.nombre + " · " + (x.inst || "-") + "</span><input type='range' min='0' max='2' step='0.05' value='" + x.vol + "' oninput='ponerVol(" + i + ", this.value)'></div>"; });
+  else h += "<div class='nota'>" + (sala.listaTexto || "") + (Math.abs(sala.miVol - 1) > 0.01 ? "\nTu volumen lo puso el anfitrión en " + Math.round(sala.miVol * 100) + " %" : "") + "</div>";
+  return h;
+}
+function ponerVol(i, v) { sala.lista[i].vol = +v; sala.volGuardado[sala.lista[i].nombre] = +v; }
+let salaHtml = "";
+setInterval(() => {   // paneles de la sala (cada medio segundo, sin tocar los deslizadores mientras se mueven)
+  const h = textoSala();
+  if (h !== salaHtml && !(document.activeElement && document.activeElement.type === "range")) { salaHtml = h; $("salaElegir").innerHTML = h; $("salaJuego").innerHTML = h; }
+  $("estadoRed").textContent = "Servidores de la sala conectados: " + servidoresArriba() + " de " + SERVIDORES.length;
+}, 500);
+
+// ============================ DIBUJO ===================================
+const lienzo = $("lienzo"), g = lienzo.getContext("2d");
+const COLORES = ["#f2735a", "#f2b34d", "#d9d95a", "#73d966", "#5accca", "#6699f2", "#a673f2", "#e673cc"];
+function reloj2(s) { const n = Math.floor(Math.abs(s)); return (s < 0 ? "-" : "") + Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); }
+function dibujar() {
+  requestAnimationFrame(dibujar);
+  if (pantalla !== 2) return;
+  guiaYPerdidos();
+  const panel = $("panel").offsetWidth, A = innerWidth - panel, H = innerHeight;
+  if (lienzo.width !== A * devicePixelRatio || lienzo.height !== H * devicePixelRatio) { lienzo.width = A * devicePixelRatio; lienzo.height = H * devicePixelRatio; lienzo.style.width = A + "px"; lienzo.style.height = H + "px"; }
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  g.fillStyle = "#14151a"; g.fillRect(0, 0, A, H);
+  const t = tObra(), p = parteActual(), tp = t - p.desde, yL = H - 90, v = +$("caida").value;
+  if (p.modo === 0 && p.teclas.length) {
+    const n = p.teclas.length, ac = (A - 20) / n;
+    for (let c = 0; c < n; c++) {
+      const x = 10 + c * ac;
+      g.globalAlpha = 0.12; g.fillStyle = COLORES[c % 8]; g.fillRect(x + 2, 0, ac - 4, yL);
+      g.globalAlpha = apretada[c] ? 1 : 0.45; g.fillRect(x + 2, yL + 8, ac - 4, 52);
+      g.globalAlpha = 1; g.fillStyle = "#111"; g.font = "bold 18px system-ui"; g.textAlign = "center"; g.fillText(p.teclas[c], x + ac / 2, yL + 42);
+    }
+    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, yL); g.lineTo(A, yL); g.stroke();
+    for (const b of p.b) {
+      const yCab = yL - (b.ini - tp) * v, yCola = yL - (b.fin - tp) * v;
+      if (yCab < -20 || yCola > H) continue;
+      const x = 10 + b.carril * ac, w = ac * b.ancho, col = b.estado === 2 ? "#4c4d52" : COLORES[b.carril % 8];
+      g.fillStyle = col; g.globalAlpha = b.estado === 1 ? 0.3 : 0.45;
+      g.fillRect(x + w * 0.35, Math.max(0, yCola), w * 0.3, Math.max(0, Math.min(yCab, yL) - Math.max(0, yCola)));
+      g.globalAlpha = 1;
+      if (b.estado !== 1 && yCab <= yL + 12) {
+        g.fillRect(x + 4, yCab - 16, w - 8, 16);
+        if (b.ancho === 2) { g.fillStyle = "#111"; g.font = "bold 12px system-ui"; g.fillText(p.teclas[b.carril] + "+" + p.teclas[b.carril + 1], x + w / 2, yCab - 4); }
+      }
+    }
+  }
+  let msj = "";
+  if (!sala.corriendo) msj = sala.modo === 2 ? "Esperando al anfitrión" : "Presiona Empezar";
+  else if (t < 0) msj = String(Math.ceil(-t));
+  else if (p.modo === -1) msj = t < LARGO_WHITE ? "No tocas en White · Red entra en " + reloj2(LARGO_WHITE - t) : "No tocas en Red";
+  else if (p.modo === 1) msj = "Suena " + W[$("instW").value][0] + " · volumen " + Math.round(volLibre * 100) + " % (↑/↓)";
+  else { const sig = p.b.find(b => b.ini > tp); if (sig && sig.ini - tp > 6) msj = "Entra en " + Math.floor(sig.ini - tp) + " s"; }
+  g.fillStyle = "#fff"; g.font = "600 26px system-ui"; g.textAlign = "center"; g.fillText(msj, A / 2, 60);
+  // panel
+  $("titulo").textContent = "Versión 3 · " + (t < LARGO_WHITE ? "White" : "Red") + " · " + instTexto();
+  const quiero = sala.modo === 2 ? "<div class='nota'>" + (sala.corriendo ? "Tocando (manda el anfitrión)" : "Esperando que el anfitrión dé Empezar...") + "</div>"
+               : (sala.corriendo ? "<button onclick='accionDetener()'>Detener</button>" : "<button class='prim' onclick='accionEmpezar()'>Empezar</button>");
+  if ($("botonesObra").dataset.h !== quiero) { $("botonesObra").innerHTML = quiero; $("botonesObra").dataset.h = quiero; }
+  $("relojTxt").textContent = (sala.corriendo ? reloj2(t) : "0:00") + " / " + reloj2(LARGO_WHITE + LARGO_RED);
+  $("puntaje").textContent = "Aciertos: " + aciertos + "   Perdidos: " + perdidos;
+}
+requestAnimationFrame(dibujar);
+</script>
+</body>
+</html>
