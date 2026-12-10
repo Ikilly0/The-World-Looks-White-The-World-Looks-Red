@@ -91,7 +91,8 @@ time busHasta[NBUS];
 // órgano 0,57, violín 0,73, cello 0,80, synth 0,68, caja 0,41, zumbido 0,46, Synth 1 0,31, violín W 0,15 (bien).
 // Al tocar, esos cuatro se bajan para que su pico quede en 0,8. En "Escuchar ejemplo" van a 1 (la mezcla aprobada no cambia).
 float GANANCIA_TOCAR[NBUS];
-0 => int modoDemo;                 // (demo_transicion) todos los buses a 1: la mezcla del ejemplo, como si tocara todo el grupo
+0 => int modoDemo;
+0 => int planoSimulado;            // (prueba_voz) la prueba mueve el "mouse" del plano: no se lee el mouse real                 // (demo_transicion) todos los buses a 1: la mezcla del ejemplo, como si tocara todo el grupo
 for (0 => int b; b < NBUS; b++) 1.0 => GANANCIA_TOCAR[b];
 0.8 / 1.85 => GANANCIA_TOCAR[B_PIANO];
 0.8 / 1.69 => GANANCIA_TOCAR[B_GUIT5150]; 0.8 / 1.69 => GANANCIA_TOCAR[B_GUITARRA];
@@ -1554,7 +1555,7 @@ fun void actualizarViolin()
     zonaW * k => float anchoZ;
     -anchoZ / 2 + PLANO_MARGEN_X => float pIzq;
     anchoZ / 2 - PLANO_MARGEN_X => float pDer;
-    if (m.x >= 0 && m.x <= zonaW && m.y >= 0 && m.y <= altoVentana && !arrastrandoBorde && zonaW > 10)
+    if (!planoSimulado && m.x >= 0 && m.x <= zonaW && m.y >= 0 && m.y <= altoVentana && !arrastrandoBorde && zonaW > 10)
     {
         (m.x / zonaW - 0.5) * anchoZ => float sx;               // posición del mouse en la escena
         (0.5 - m.y / altoVentana) * 10.0 => float sy;
@@ -2043,6 +2044,77 @@ fun void demoTransicion()
     1::second => now; GWindow.close();
 }
 if (me.args() > 1 && me.arg(1) == "demo_transicion") spork ~ demoTransicion();
+// PRUEBA DE ESCUCHA VOZ POR VOZ (2026-12-10, Álvaro: "prueba todas las voces una por una en mi laptop, que no se corte,
+// tropiece, pegue ni sature; si se rompe te interrumpo y necesito que sepas en qué punto"):
+//   chuck --bufsize:512 app.ck:IP:prueba_voz:NOMBRE[:DESDE]
+//   NOMBRE = caja | zumbido | synth1 | violinw  (White)  o  organo | violin | piano | cello | guitarra | bateria | synth | bajo (Red)
+// Toca esa voz sola, como en un laptop de la sala (mismo volumen), por el camino real de la app: los de bloques con la guía
+// (aprieta todo a tiempo), el zumbido siguiendo su curva, Synth 1 y el violín de White con sus teclas y el plano.
+// Graba pruebas/voz_NOMBRE.wav e imprime cada segundo "VOZ ... obra m:ss ... hora EPOCH" (para saber dónde iba).
+fun void pruebaVoz()
+{
+    me.arg(2) => string v; 0.0 => float d;
+    if (me.args() > 3) Std.atof(me.arg(3)) => d;
+    ["organo", "violin", "piano", "cello", "guitarra", "bateria", "synth", "bajo"] @=> string RED[];
+    -1 => int r; for (0 => int i; i < RED.size(); i++) if (RED[i] == v) i => r;
+    1::second => now;
+    1 => guia.val; 0 => desdeOrgano.val; 8 => instSeccion2.val;     // (en Red: Ninguno, salvo que la voz sea de Red)
+    0.0 => float largo;
+    if (r >= 0) { r => instSeccion2.val; irSeccion2(); part.largo + 1.5 => largo; }
+    else if (v == "caja") { 0 => instSeccion1.val; irSeccion1(); LARGO_WHITE => largo; }
+    else if (v == "zumbido") { 2 => instSeccion1.val; irSeccion1(); LARGO_WHITE => largo; }
+    else if (v == "synth1" || v == "violinw") { (v == "synth1" ? 3 : 1) => instSeccion1.val; irSeccion1(); 60.0 => largo; }
+    else { <<< "VOZ no conozco", v >>>; GWindow.close(); return; }
+    500::ms => now;
+    dac => WvOut2 grab => blackhole; me.dir() + "pruebas/voz_" + v + ".wav" => grab.wavFilename;
+    empezarLocal(); now - ((CUENTA_SEG + d) / factorVel())::second => tInicio; marcarReloj();
+    <<< "VOZ empieza", v, NOMBRE_INST[instActual], "desde", d, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    if (v == "zumbido") spork ~ vozZumbido();
+    if (v == "synth1" || v == "violinw") spork ~ vozPlano();
+    now => time t0;
+    while (reproduciendo && tiempoCancion() < largo)
+    {
+        1::second => now;
+        tiempoCancion() => float t;
+        <<< "VOZ", v, "obra", reloj(obraActual()), "parte", Std.ftoa(t, 1), "aciertos", aciertos, "perdidos", perdidos, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    }
+    <<< "VOZ termina", v, "aciertos", aciertos, "perdidos", perdidos, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    grab.closeFile(); detenerLocal(); zumbido.intensidad(0); planoTodoOff(); 800::ms => now; GWindow.close();
+}
+// el zumbido como lo tocaría alguien perfecto: su curva (la misma de "Escuchar ejemplo"), por la pantalla de tocar
+fun void vozZumbido()
+{
+    while (reproduciendo)
+    {
+        tiempoCancion() => float t;
+        t => curvasWhite.zumbido.ahora;
+        curvasWhite.zumbido.aplicar(curvasWhite.zumbido.en(t));
+        intensidadZumbido() => intensidadUI.val;
+        10::ms => now;
+    }
+}
+fun float intensidadZumbido() { return zumbido.actual; }
+// Synth 1 / violín de White, como alguien que lo toca: aprieta la tecla 1, mueve el mouse a la derecha (crece), abajo (baja
+// al tono de abajo), vuelve arriba, a la izquierda (se apaga) y suelta; después lo mismo con la tecla 2
+fun void vozPlano()
+{
+    1 => planoSimulado;
+    0.0 => intensidadViolinW; 0.0 => pitchFracViolinW;
+    3::second => now;
+    for (0 => int k; k < 2; k++)
+    {
+        k => tocandoViolinW; k => ultimaTeclaViolinW; planoBend(0.0); planoOn(NOTAS_P[k]);
+        for (0 => int i; i <= 100; i++) { i / 100.0 => intensidadViolinW; 30::ms => now; }
+        3::second => now;
+        for (0 => int i; i <= 100; i++) { i / 100.0 => pitchFracViolinW; 30::ms => now; }
+        3::second => now;
+        for (100 => int i; i >= 0; i--) { i / 100.0 => pitchFracViolinW; 20::ms => now; }
+        for (100 => int i; i >= 0; i--) { i / 100.0 => intensidadViolinW; 20::ms => now; }
+        planoOff(NOTAS_P[k]); -1 => tocandoViolinW;
+        2::second => now;
+    }
+}
+if (me.args() > 1 && me.arg(1) == "prueba_voz") spork ~ pruebaVoz();
 // "Escuchar la obra completa" dentro de la app: graba 12 s de White y 12 s de Red (chuck app.ck:IP:prueba_obra)
 fun void pruebaObra()
 {
