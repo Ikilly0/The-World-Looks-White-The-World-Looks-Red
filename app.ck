@@ -2106,6 +2106,27 @@ fun void vozZumbido()
     }
 }
 fun float intensidadZumbido() { return zumbido.actual; }
+// (prueba_invitado) espera a que la canción parta y toca la curva del zumbido (0) o del Synth 1 (1)
+fun void cuandoParta(int cual)
+{
+    while (!reproduciendo) 20::ms => now;
+    if (cual == 0) vozZumbido(); else vozSol();
+}
+// Synth 1 como alguien perfecto: la curva del Sol de "Escuchar ejemplo", al volumen de tocar (volumenSynth1, 4 = +12 dB)
+fun void vozSol()
+{
+    1 => planoSimulado; 1.0 => intensidadViolinW; 0.0 => pitchFracViolinW;
+    while (reproduciendo && seccionActual == 1)
+    {
+        tiempoCancion() => float t;
+        t => curvasWhite.sol.ahora;
+        curvasWhite.sol.en(t) => float x;
+        curvasWhite.sol.aplicar(x);
+        if (x > 0.0005) orgSint.volumen(x * volumenSynth1.val());
+        10::ms => now;
+    }
+    curvasWhite.sol.apagar();
+}
 // Synth 1 / violín de White, como alguien que lo toca: aprieta la tecla 1, mueve el mouse a la derecha (crece), abajo (baja
 // al tono de abajo), vuelve arriba, a la izquierda (se apaga) y suelta; después lo mismo con la tecla 2
 fun void vozPlano()
@@ -2137,7 +2158,9 @@ fun void pruebaInvitado()
     if (ARGV.size() > 2) Std.atoi(ARGV[2]) => w;
     if (ARGV.size() > 3) Std.atoi(ARGV[3]) => r;
     // varios clientes en el mismo computador (prueba de carga): cada uno con su nombre y su puerto
-    if (ARGV.size() > 4) { Std.atoi(ARGV[4]) => k; "-c" + k => sufijoNombre; 47901 + k => red.PUERTO_INVITADO; }
+    if (ARGV.size() > 4) { Std.atoi(ARGV[4]) => k; if (k > 0) { "-c" + k => sufijoNombre; 47901 + k => red.PUERTO_INVITADO; } }
+    // volumen de esta copia (varias copias en un mismo parlante: bajarlas para que la suma no sature)
+    if (ARGV.size() > 5) Std.atof(ARGV[5]) => general.gain;
     1::second => now;
     now => time t0;
     accionBuscar();
@@ -2147,6 +2170,9 @@ fun void pruebaInvitado()
     <<< "INV entré a la sala de", red.ipAnfitrion, "en", (now - t0) / second, "s ·", red.resumen() >>>;
     w => instSeccion1.val; r => instSeccion2.val; 1 => guia.val;
     accionTocar();
+    // los de White que no tienen bloques los toca "alguien perfecto": el zumbido y el Synth 1 siguen su curva
+    if (w == 2) spork ~ cuandoParta(0);
+    if (w == 3) spork ~ cuandoParta(1);
     dac => WvOut2 grab => blackhole; me.dir() + "pruebas/invitado" + sufijoNombre + ".wav" => grab.wavFilename;
     0 => int antes;
     while (true)
