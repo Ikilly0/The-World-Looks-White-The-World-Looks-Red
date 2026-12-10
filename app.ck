@@ -2056,38 +2056,46 @@ if (me.args() > 1 && me.arg(1) == "demo_transicion") spork ~ demoTransicion();
 // Graba pruebas/voz_NOMBRE.wav e imprime cada segundo "VOZ ... obra m:ss ... hora EPOCH" (para saber dónde iba).
 fun void pruebaVoz()
 {
-    (ARGV.size() > 2 ? ARGV[2] : "") => string v; 0.0 => float d;
-    if (ARGV.size() > 3) Std.atof(ARGV[3]) => d;
+    // prueba_voz:BLANCA:ROJA[:DESDE]  (pares White + Red, de corrido como en la presentación; "-" = ninguno)
+    // prueba_voz:ROJA[:DESDE]         (solo esa voz de Red)
+    ["caja", "violinw", "zumbido", "synth1"] @=> string WHITE[];        // índices de NOMBRE_SECCION1
     ["organo", "violin", "piano", "cello", "guitarra", "bateria", "synth", "bajo"] @=> string RED[];
-    -1 => int r; for (0 => int i; i < RED.size(); i++) if (RED[i] == v) i => r;
+    (ARGV.size() > 2 ? ARGV[2] : "") => string a; (ARGV.size() > 3 ? ARGV[3] : "") => string b;
+    -1 => int w; -1 => int r; 0.0 => float d;
+    for (0 => int i; i < WHITE.size(); i++) if (WHITE[i] == a) i => w;
+    for (0 => int i; i < RED.size(); i++) { if (RED[i] == a) i => r; if (RED[i] == b) i => r; }
+    if (w < 0 && r >= 0 && ARGV.size() > 3) Std.atof(ARGV[3]) => d;
+    if (w >= 0 && ARGV.size() > 4) Std.atof(ARGV[4]) => d;
+    a + (b != "" && w >= 0 ? "+" + b : "") => string nombre;
     1::second => now;
-    1 => guia.val; 0 => desdeOrgano.val; 8 => instSeccion2.val;     // (en Red: Ninguno, salvo que la voz sea de Red)
-    0.0 => float largo;
-    if (r >= 0) { r => instSeccion2.val; irSeccion2(); part.largo + 1.5 => largo; }
-    else if (v == "caja") { 0 => instSeccion1.val; irSeccion1(); LARGO_WHITE => largo; }
-    else if (v == "zumbido") { 2 => instSeccion1.val; irSeccion1(); LARGO_WHITE => largo; }
-    else if (v == "synth1" || v == "violinw") { (v == "synth1" ? 3 : 1) => instSeccion1.val; irSeccion1(); 60.0 => largo; }
-    else { <<< "VOZ no conozco", v >>>; GWindow.close(); return; }
+    1 => guia.val; 0 => desdeOrgano.val;
+    (r >= 0 ? r : 8) => instSeccion2.val;                               // 8 = Ninguno
+    0.0 => float fin;
+    if (w >= 0) { (w == 3 ? 3 : w) => instSeccion1.val; irSeccion1(); }
+    else if (r >= 0) irSeccion2();
+    else { <<< "VOZ no conozco", a, b >>>; GWindow.close(); return; }
     500::ms => now;
-    dac => WvOut2 grab => blackhole; me.dir() + "pruebas/voz_" + v + ".wav" => grab.wavFilename;
+    // dónde termina (segundo de la obra): White + Red, o solo Red
+    calcularPrimerasRed();
+    (r >= 0 ? partDeInst(instDeRed(r)).largo : 0.0) => float largoRed;
+    (r >= 0 ? LARGO_WHITE + largoRed + 1.5 : LARGO_WHITE + 1.0) => fin;
+    dac => WvOut2 grab => blackhole; me.dir() + "pruebas/voz_" + nombre + ".wav" => grab.wavFilename;
     empezarLocal(); now - ((CUENTA_SEG + d) / factorVel())::second => tInicio; marcarReloj();
-    <<< "VOZ empieza", v, NOMBRE_INST[instActual], "desde", d, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
-    if (v == "zumbido") spork ~ vozZumbido();
-    if (v == "synth1" || v == "violinw") spork ~ vozPlano();
-    now => time t0;
-    while (reproduciendo && tiempoCancion() < largo)
+    <<< "VOZ empieza", nombre, "desde", d, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    if (w == 2) spork ~ vozZumbido();
+    if (w == 1 || w == 3) spork ~ vozPlano();
+    while (reproduciendo && obraActual() < fin)
     {
         1::second => now;
-        tiempoCancion() => float t;
-        <<< "VOZ", v, "obra", reloj(obraActual()), "parte", Std.ftoa(t, 1), "aciertos", aciertos, "perdidos", perdidos, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+        <<< "VOZ", nombre, "obra", reloj(obraActual()), "(" + Std.ftoa(obraActual(), 1) + ")", nombreSeccion(), NOMBRE_INST[instActual], "aciertos", aciertos, "perdidos", perdidos, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
     }
-    <<< "VOZ termina", v, "aciertos", aciertos, "perdidos", perdidos, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
+    <<< "VOZ termina", nombre, "aciertos", aciertos, "perdidos", perdidos, "hora", Std.ftoa(Machine.timeOfDay(), 2) >>>;
     grab.closeFile(); detenerLocal(); zumbido.intensidad(0); planoTodoOff(); 800::ms => now; GWindow.close();
 }
 // el zumbido como lo tocaría alguien perfecto: su curva (la misma de "Escuchar ejemplo"), por la pantalla de tocar
 fun void vozZumbido()
 {
-    while (reproduciendo)
+    while (reproduciendo && seccionActual == 1)
     {
         tiempoCancion() => float t;
         t => curvasWhite.zumbido.ahora;
