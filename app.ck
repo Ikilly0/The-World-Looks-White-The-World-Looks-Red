@@ -46,7 +46,10 @@
 "muestras/cello/" => string MUESTRAS_CELLO;
 "partituras/white_musicbox.txt" => string PARTITURA_MUSICBOX;   // White: caja musical (notas de Álvaro)
 "muestras/musicbox/" => string MUESTRAS_MUSICBOX;   // DSoundFont V4 "Music Box" (licencia CC0)
-154.0 => float LARGO_WHITE;        // s que dura White: se corta en 2:34,0 (medido) y Red entra de golpe ahí mismo (Álvaro, 2026-12-09: "0 segundos"; antes 155)
+155.0 => float LARGO_WHITE;        // s en que ENTRA RED (2:35,0). Álvaro, 2026-12-10: White se corta en 2:34,0 (medido) y hay
+                                   // 1 s de silencio antes de Red (en la grabación Red entra ~3,6 s después del corte).
+                                   // (2026-12-09 había pedido "0 segundos": Red entraba en 2:34 justo con el corte)
+154.0 => float CORTE_WHITE;        // s en que se corta White: desde aquí hasta LARGO_WHITE no suena nada (el instrumento de White se calla)
 8.0 => float PREVIA_RED;           // s antes de Red en que la pantalla pasa a Red si el de White ya terminó (ver pasarARedCon)
 15.0 => float AVISO_RED;           // s antes de Red en que aparece "Prepárate" (ver avisoPreparate)
 500 => int MAX_GRUPOS;            // bloques como máximo por partitura
@@ -690,6 +693,15 @@ fun void irSeccion2()
     elegirInstrumento(instDeRed(instSeccion2.val()));
     irA(instActual == 8 && SYNTH_LIBRE ? 6 : 2);
 }
+// SILENCIO ANTES DE RED (2026-12-10, Álvaro): entre CORTE_WHITE (2:34) y LARGO_WHITE (2:35) el instrumento de White no suena,
+// aunque la persona siga apretando o moviendo el mouse. Se llama en cada cuadro de ese segundo.
+fun void callarWhite()
+{
+    soltarLibres();
+    if (pantalla == 4) planoTodoOff();
+    inst.todoOff();
+    zumbido.intensidad(0); 0 => intensidadUI.val;
+}
 // cambia a Red sin detener la canción (todos los computadores lo hacen en el mismo segundo)
 fun void pasarARed() { pasarARedCon(Math.max(0.0, tiempoCancion() - LARGO_WHITE)); }
 // PREPARARSE PARA RED (2026-12-10, Álvaro: "Red empieza de golpe; que la gente vea que viene, 'prepárate', y sepa qué tecla
@@ -754,6 +766,16 @@ fun string busesConectados()
     for (0 => int b; b < NBUS; b++) if (busConectado[b]) { n++; r + " " + b => r; }
     return n + " (" + r + " )";
 }
+// ¿estamos en el segundo de silencio entre el corte de White (CORTE_WHITE) y la entrada de Red (LARGO_WHITE)?
+// Tocando (también en sala) y en "Escuchar ejemplo". En ese segundo los buses de White quedan en 0.
+fun int silencioAntesDeRed()
+{
+    if (pantalla == 5) { ejemplo.tiempo() => float te; return ejemplo.sonando && te >= CORTE_WHITE && te < LARGO_WHITE; }
+    if (!reproduciendo || seccionActual != 1 || pantalla < 2) return 0;
+    tiempoCancion() => float t;
+    return t >= CORTE_WHITE && t < LARGO_WHITE;
+}
+fun int esBusWhite(int b) { return b == B_CAJA || b == B_VIOLIN_W || b == B_ORGSINT || b == B_ZUMBIDO; }
 // se llama en cada cuadro. Tocando: el instrumento de White y el de Red (el paso a Red no corta nada);
 // "Escuchar ejemplo": todos; en el resto, el instrumento elegido (por si hay un teclado MIDI).
 // Un bus que ya no se usa se desconecta 2 s después (deja terminar las colas y las salas).
@@ -764,9 +786,11 @@ fun void actualizarBuses()
     if (b1 >= 0) 1 => quiero[b1];
     if (pantalla == 5 || modoDemo) for (0 => int b; b < NBUS; b++) 1 => quiero[b];
     else if (pantalla >= 2) { if (bw >= 0) 1 => quiero[bw]; if (br >= 0) 1 => quiero[br]; }
+    silencioAntesDeRed() => int callar;
     for (0 => int b; b < NBUS; b++)
     {
         (pantalla == 5 || modoDemo ? 1.0 : GANANCIA_TOCAR[b]) => float g;
+        if (callar && esBusWhite(b)) 0.0 => g;   // corte de 2:34: se apaga de golpe, también la cola del eco y la sala
         if (Math.fabs(bus[b].gain() - g) > 0.0001) g => bus[b].gain;
         if (quiero[b])
         {
@@ -2316,7 +2340,7 @@ if (me.args() > 1 && me.arg(1) == "prueba_flujo_inv") spork ~ pruebaFlujoInv();
 // prueba de la sala con dos copias de la app en este computador (127.0.0.1):
 //   chuck app.ck:127.0.0.1:prueba_sala_host   y   chuck app.ck:127.0.0.1:prueba_sala_inv
 // El anfitrión toca caja (White) y batería (Red); el invitado caja y bajo, los dos con la guía. El anfitrión empieza,
-// a los 4 s salta al segundo 150 de la obra (el invitado lo tiene que seguir solo) y los dos pasan a Red en el 154 (LARGO_WHITE).
+// a los 4 s salta al segundo 150 de la obra (el invitado lo tiene que seguir solo) y los dos pasan a Red en el 155 (LARGO_WHITE).
 fun void pruebaSala(int anfitrion)
 {
     200::ms => now;
@@ -2369,6 +2393,7 @@ while (true)
     if (reproduciendo && seccionActual == 1 && pantalla >= 2)
     {
         tiempoCancion() => float tw;
+        if (tw >= CORTE_WHITE && tw < LARGO_WHITE) callarWhite();   // el segundo de silencio antes de Red
         if (tw >= LARGO_WHITE) pasarARed();
         else if (pantalla == 2 && tw >= LARGO_WHITE - PREVIA_RED && !quedanBloques(tw)) pasarARedCon(tw - LARGO_WHITE);
     }

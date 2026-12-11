@@ -18,7 +18,7 @@
 @import "../lib/ejemplo.ck"
 @import "../lib/synth_vibrato.ck"
 
-154.0 => float LARGO_WHITE;   // White se corta en 2:34,0 y Red entra de golpe (2026-12-09; antes 155)
+155.0 => float LARGO_WHITE;   // Red entra en 2:35,0: White se corta en 2:34,0 y hay 1 s de silencio (Álvaro, 2026-12-10; igual que la app)
 0.0 => float DESDE; -1.0 => float HASTA; -1 => int SOLO;
 if (me.args() > 0) Std.atof(me.arg(0)) => DESDE;
 if (me.args() > 1) Std.atof(me.arg(1)) => HASTA;

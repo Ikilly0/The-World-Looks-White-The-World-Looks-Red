@@ -54,7 +54,10 @@ Si algo falla, el registro queda en `~/Library/Logs/Orquesta TWLR.log`.
      o **Unirse a sala**: la app encuentra sola la sala en la red y entra (si hay más de una, eliges cuál).
      Si no la encuentra, puedes escribir la IP del anfitrión a mano.
 2. **Elige tu instrumento** para cada sección y aprieta **Tocar**. La obra se toca de corrido: al terminar White
-   la app pasa sola a Red (en una sala, todos en el mismo segundo). Junto a cada instrumento, un ícono dice cómo se toca:
+   la app pasa sola a Red (en una sala, todos en el mismo segundo).
+   - **Cuándo entra Red:** White se corta de golpe en **2:34**, hay **1 segundo de silencio** (nadie suena) y
+     **Red entra en 2:35**. Los últimos 15 s de White la app muestra arriba *PREPÁRATE · Red entra en N s* con tus
+     primeras teclas de Red, y al entrar, *¡RED!*. Las tres versiones lo hacen igual. Junto a cada instrumento, un ícono dice cómo se toca:
    **teclado** (bloques que caen) o **plano** (mouse/trackpad).
    - **Sección 1 (White):**
      - **Caja musical** (teclado): las notas caen y cada una dice qué tecla apretar.

@@ -22,7 +22,7 @@ if (me.args() > 0) me.arg(0) => miIp;
 if (me.args() > 1) me.arg(1) => PRUEBA;
 me.dir() => string DIR;                    // .../respaldo/
 
-154.0 => float LARGO_WHITE;                // White se corta en 2:34,0 y Red entra de golpe (igual que la app)
+155.0 => float LARGO_WHITE;                // Red entra en 2:35,0: White se corta en 2:34,0 y hay 1 s de silencio (igual que la app)
 386.0 => float LARGO_RED;
 3.0 => float CUENTA;                       // cuenta regresiva al empezar (s)
 0.35 => float ANTES;  0.50 => float DESPUES;  2.5 => float TARDE_MAX;  0.35 => float JUNTAS;   // igual que la app

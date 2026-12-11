@@ -20,6 +20,15 @@
 - **Prioridad número uno: latencia baja y respuesta inmediata al tocar.** Por eso se descartó una app web y se eligió ChucK.
 - Probar siempre corriendo `chuck` de verdad y revisar la salida antes de dar algo por terminado.
 
+## Paso de White a Red (2026-12-10, Álvaro)
+- White se corta en 2:34,0 (`CORTE_WHITE` 154) y **Red entra en 2:35,0** (`LARGO_WHITE` 155): 1 s de silencio. En la app los
+  buses de White quedan en 0 ese segundo (`silencioAntesDeRed`, `callarWhite`), también en "Escuchar ejemplo". Versión 2
+  (`respaldo/liviana.ck`) y 3 (`respaldo/navegador/index.html`) usan el mismo `LARGO_WHITE` 155. En la grabación de Álvaro
+  Red entra ~3,6 s después del corte (2,1 s de cola débil + 1,5 s de silencio); él pidió 1 s.
+- Final de White (elegido de oído, ejemplo 11): pulsos de la caja Sol3+Sol4 afinados, cada 2 tiempos, 0,1 s más tarde y al
+  60 % (velocity 48); el último termina en 2:34. Synth 1 (curva `sol`): 0,15 desde 0:51 hasta 1:10, y de 1:12 a 1:37 sube
+  como x² hasta 1,0 (`armar_white_curvas.py`, corre con el venv de herramientas-audio: necesita soundfile).
+
 ## App principal (desde 2026-11-26)
 - `app.ck` + `lib/` con ChuGL (ventana, UI ImGui, notas que caen). Se abre con `tocar.bat`, que pasa la IP local como argumento.
 - Requisitos de Álvaro: interfaz amigable; todos descargan desde GitHub; menú Tocar → elegir instrumento; cada instrumento con su forma de tocar (órgano: teclas que caen tipo Synthesia, teclado del PC o MIDI; zumbido: arrastrar mouse/trackpad para la intensidad, sin MIDI); salas por Wi-Fi (OSC, puertos 47900/47901).

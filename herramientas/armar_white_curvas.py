@@ -32,12 +32,13 @@ SOL = [
     (27.0, 0.05), (29.0, 0.6),                    # 0:27 empieza de nuevo, suave
     (32.5, 0.6), (33.2, 0.15), (34.5, 0.6),       # 0:33 cae la nota: baja un poco y vuelve
     (38.5, 0.6), (39.3, 0.05), (40.0, 0.05), (42.0, 0.6),   # 0:39 se silencia, 0:40 vuelve (con el violín)
-    (53.0, 0.6), (54.0, 0.85), (58.0, 0.85),      # 0:53 se va el violín y queda el Sol encima
-    (59.5, 0.4), (68.0, 0.4), (70.0, 0.0),        # 0:59 vuelve el violín: el Sol queda de fondo; 1:10 nada
+    # 2026-12-10, Álvaro escuchando White completo: "0:50 a 1:00 mucho más bajito" -> 0,15 desde 0:51 hasta el final
+    (50.0, 0.6), (51.0, 0.15), (60.0, 0.15), (68.0, 0.15), (70.0, 0.0),   # 1:10 nada
 ]
-# 1:12-1:37: crece con el zumbido. Nivel medido del Sol en la grabación (dB, relativo a su media):
-SOL_CRECE = [(72.2, None), (73.0, -16.0), (75.2, -4.6), (79.2, -5.0), (83.2, -3.0), (87.2, -1.7),
-             (89.2, 1.4), (91.2, 3.1), (93.2, 3.7), (95.2, 5.4), (97.6, 6.4)]
+# 1:12-1:37: crece con el zumbido. Antes seguía el nivel medido en la grabación (saltaba a 0,6 en 3 s y llegaba a 2,1);
+# 2026-12-10, Álvaro: "1:16 parte muy abrupto, tiene que subir más gradualmente y no llegar a un volumen tan alto"
+# -> sube como x² (lento al principio) hasta 1,0 justo antes del corte (aprobado de oído en "White completo v2").
+SOL_CRECE = [(72.2, None)] + [(round(72.2 + k, 2), 20 * np.log10(max(1e-6, (k / 25.4) ** 2))) for k in range(1, 26)]
 CORTE_1 = 97.70          # el zumbido (y el Sol) se cortan de golpe
 INICIO_1 = 71.9
 INICIO_2 = 125.80        # entran las ondas (de golpe)
@@ -83,7 +84,7 @@ def main():
     maximo = db[tiempos >= INICIO_2].max()        # el punto más fuerte de White = intensidad 1
 
     lineas = ["# Curvas de White para el ejemplo (herramientas/armar_white_curvas.py). tiempo de la app (s), valor",
-              "# zumbido: intensidad 0..1 | sol: volumen del Sol agudo (1 = nivel medido en 1:16-1:36)",
+              "# zumbido: intensidad 0..1 | sol: volumen del Sol agudo (1 = nivel medido en 1:16-1:36) | 2026-12-10 (Álvaro): desde 2:06 el zumbido sube parejo hasta el corte de 2:34 (sin las ondas)",
               f"zumbido_bucle_desde {INICIO_2 - 1.0:.2f}"]
     for (t0, inicio, fin) in [(None, INICIO_1, CORTE_1), (None, INICIO_2, CORTE_2)]:
         m = (tiempos >= inicio) & (tiempos < fin)
