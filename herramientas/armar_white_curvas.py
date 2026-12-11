@@ -103,6 +103,13 @@ def main():
         lineas.append(f"sol {t:.2f} {0.0 if d is None else 10 ** (d / 20):.3f}")
     lineas.append(f"sol {CORTE_1:.2f} 0")
 
+    # 2026-12-10 (Álvaro, escuchando White): "en vez de hacer pulsos, que el hum suba lentamente hasta el final".
+    # Las ondas medidas (2:05,8-2:34) se cambian por una subida pareja: 15 % en 2:06 -> 95 % en 2:33,9, corte en 2:34.
+    lineas = [l for l in lineas if not (l.startswith("zumbido ") and 125.0 <= float(l.split()[1]) <= CORTE_2 + 0.01)]
+    sube = ["zumbido 125.95 0"] + [f"zumbido {t:.2f} {0.15 + 0.80 * (t - 126.0) / (153.9 - 126.0):.3f}"
+                                   for t in np.arange(126.0, 153.9, 0.5)] + ["zumbido 153.90 0.950", f"zumbido {CORTE_2:.2f} 0"]
+    i = max(k for k, l in enumerate(lineas) if l.startswith("zumbido ")) + 1
+    lineas = lineas[:i] + sube + lineas[i:]
     with open(SALIDA, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lineas) + "\n")
     print("listo:", SALIDA, len(lineas), "líneas; máximo del zumbido", round(maximo, 1), "dB")
